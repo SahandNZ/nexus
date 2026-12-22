@@ -370,3 +370,43 @@ class VPNTests(Isolated):
         self.run_cmd.return_value = "pong via DERP(hel) in 98ms"
         self.assertIn("DERP", ts.ping("dell-wsl"))
         self.assertIn("--until-direct=false", self.run_cmd.call_args.args)
+
+    def test_first_tailscale_accept_before_default_drop(self):
+        import json
+
+        forward = (
+            "-P FORWARD DROP\n-A FORWARD -j ts-forward\n-A FORWARD -j nm-sh-fw-lan"
+        )
+        ts = """-N ts-forward
+-A ts-forward -i tailscale0 -j MARK --set-xmark 0x40000/0xff0000
+-A ts-forward -m mark --mark 0x40000/0xff0000 -j ACCEPT
+-A ts-forward -s 100.64.0.0/10 -o tailscale0 -j DROP
+-A ts-forward -o tailscale0 -j ACCEPT"""
+        chain = {
+            "chain": {
+                "hook": "forward",
+                "family": "ip",
+                "table": "filter",
+                "name": "FORWARD",
+            }
+        }
+        nft = json.dumps({"nftables": [chain]})
+        self.assertTrue(network.tailscale_first(forward, ts, nft))
+        self.assertFalse(
+            network.tailscale_first("-A FORWARD -j DROP\n" + forward, ts, nft)
+        )
+        self.assertFalse(
+            network.tailscale_first(forward, ts.replace("ACCEPT", "DROP"), nft)
+        )
+        self.assertFalse(
+            network.tailscale_first(
+                forward, ts, json.dumps({"nftables": [chain, chain]})
+            )
+        )
+        self.assertFalse(network.tailscale_first(forward, ts, ""))
+
+    def test_client_keeps_explicit_imports(self):
+        self.wsl()
+        self.prefs["accept-routes"] = True
+        vpn.connection("up")
+        self.run_cmd.assert_not_called()

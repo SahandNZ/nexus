@@ -54,7 +54,7 @@ nexus vpn doctor
 ```
 
 5. For a peer-only link skip route approval. If sharing the home LAN with other clients, in [Machines](https://login.tailscale.com/admin/machines) select the Zenbook, edit route settings and approve only the expected home subnet, here `10.42.0.0/24`. Follow the [subnet guide](https://tailscale.com/kb/1019/subnets). A local advertisement alone does not establish approval. A dash or JSON null means unknown. Verify that Dell advertises nothing using `nexus vpn routes` and review the admin console.
-6. Inside WSL test the router after both peers authenticate. Substitute the exact IP shown by the peer list if the name differs. A host route on the Windows side cannot demonstrate WSL connectivity. The WSL client rejects subnet advertisement and expects route imports off.
+6. Inside WSL test the router after both peers authenticate. Substitute the exact IP shown by the peer list if the name differs. A host route on the Windows side cannot demonstrate WSL connectivity. The WSL client rejects advertisements and defaults to peer-only access. For LAN access review all routes approved for this client, then explicitly run `sudo tailscale set --accept-routes=true`. Linux imports all available approved subnets, including future ones. Restrict access using tailnet policy. Verify the LAN route and normal internet egress. To revert use `sudo tailscale set --accept-routes=false`. Nexus preserves the choice when reconnecting.
 
 ```bash
 nexus vpn peers --online

@@ -65,11 +65,51 @@ def forwarding():
     return {"1": True, "0": False}.get(read("sysctl", "-n", "net.ipv4.ip_forward"))
 
 
+def tailscale_first(forward, ts, chains):
+    """Recognize the stock bidirectional iptables-nft path before fallback DROP."""
+    commands = [line for line in forward.splitlines() if line.startswith("-A ")]
+    if not commands or commands[0] != "-A FORWARD -j ts-forward":
+        return False
+    if [line for line in ts.splitlines() if line.startswith("-A ")] != [
+        "-A ts-forward -i tailscale0 -j MARK --set-xmark 0x40000/0xff0000",
+        "-A ts-forward -m mark --mark 0x40000/0xff0000 -j ACCEPT",
+        "-A ts-forward -s 100.64.0.0/10 -o tailscale0 -j DROP",
+        "-A ts-forward -o tailscale0 -j ACCEPT",
+    ]:
+        return False
+    # ACCEPT terminates this chain, but independent nft base chains can still drop.
+    try:
+        hooks = [
+            entry["chain"]
+            for entry in json.loads(chains)["nftables"]
+            if entry.get("chain", {}).get("hook") == "forward"
+            and entry["chain"].get("family") != "ip6"
+        ]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return len(hooks) == 1 and all(
+        hooks[0].get(k) == v
+        for k, v in {"family": "ip", "table": "filter", "name": "FORWARD"}.items()
+    )
+
+
 def firewall():
     rules = read("nft", "list", "ruleset")
     legacy = read("iptables", "-S", "FORWARD")
     if rules is None and legacy is None:
         return None
+    if (
+        rules
+        and legacy
+        and "-j ts-forward" in legacy
+        and "nf_tables" in (read("iptables", "-V") or "")
+    ):
+        if tailscale_first(
+            legacy,
+            read("iptables", "-S", "ts-forward") or "",
+            read("nft", "-j", "list", "chains") or "",
+        ):
+            return True
     if legacy and re.search(r"-[PA] FORWARD .*?(DROP|REJECT)", legacy):
         return False
     if rules and re.search(
