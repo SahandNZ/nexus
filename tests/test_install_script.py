@@ -3,7 +3,9 @@
 import hashlib
 import os
 import re
+import shlex
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -18,6 +20,19 @@ class InstallScriptTests(unittest.TestCase):
         self.addCleanup(workspace.cleanup)
         self.tmp = Path(workspace.name)
         self.script = (ROOT / "install.sh").read_text()
+        if sys.platform == "darwin":
+            # Exercise the Linux preview with local tools, without changing the
+            # production platform check or requiring Homebrew utilities.
+            self.script = self.script.replace(
+                "/usr/bin/python3", shlex.quote(sys.executable)
+            )
+            for name, body in (
+                ("uname", "echo Linux"),
+                ("sha256sum", 'exec /usr/bin/shasum -a 256 "$@"'),
+            ):
+                tool = self.tmp / name
+                tool.write_text("#!/bin/sh\n" + body + "\n")
+                tool.chmod(0o755)
         self.archive = self.tmp / "source.tar.gz"
         self.revision = re.search(r"^    revision=([0-9a-f]{40})$", self.script, re.M)[
             1

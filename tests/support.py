@@ -41,7 +41,8 @@ class Isolated(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
-        self.tmp = Path(d.name)
+        # The CLI compares the resolved executable against its installation path.
+        self.tmp = Path(d.name).resolve()
         self.st = fixture()
         self.c = self.st.config
         self.mock(

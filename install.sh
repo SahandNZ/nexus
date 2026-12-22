@@ -22,13 +22,13 @@ Install /usr/local/bin/nexus on Linux. No network settings are changed.
         echo "Nexus requires Linux and Python 3.10+ at /usr/bin/python3." >&2
         exit 1
     fi
-    elevate=()
+    python_cmd=(/usr/bin/python3 -I)
     if [[ $mode == install ]] && (( EUID != 0 )); then
         if [[ ! -x /usr/bin/sudo ]]; then
             echo "Install sudo or run the reviewed script as root." >&2
             exit 1
         fi
-        elevate=(/usr/bin/sudo --)
+        python_cmd=(/usr/bin/sudo -- "${python_cmd[@]}")
     fi
 
     archive=$(mktemp /tmp/nexus-source.XXXXXXXX)
@@ -44,7 +44,7 @@ Install /usr/local/bin/nexus on Linux. No network settings are changed.
 
     # Open the download as the calling user. Recheck the exact bytes used by
     # the privileged process before parsing the archive or executing its code.
-    "${elevate[@]}" /usr/bin/python3 -I -c '
+    "${python_cmd[@]}" -c '
 import hashlib
 import io
 import os
