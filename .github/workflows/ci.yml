@@ -1,0 +1,48 @@
+name: Nexus checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install ruff==0.14.10 mypy==1.19.1
+      - run: ruff check src tests bootstrap.py
+      - run: ruff format --check src tests bootstrap.py
+      - run: mypy src
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install coverage==7.13.1
+      - run: |
+          PYTHONPATH=src python -m coverage run --source=nexus -m unittest discover -s tests -v
+          python -m coverage report
+      - run: |
+          python -I bootstrap.py
+          python tests/integration/package_help.py dist/nexus
+      - run: |
+          python -m pip wheel --no-deps . -w dist
+          python -m pip install --no-deps dist/*.whl
+          python tests/integration/package_help.py "$(command -v nexus)"
+          python -m pip install -e .
+          nexus --version
+          nexus wan switch --help
+          nexus lan dhcp --help
+          nexus wifi password --help

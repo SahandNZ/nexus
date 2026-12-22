@@ -1,0 +1,54 @@
+{
+  "ap": {
+    "uuid": "00000000-0000-0000-0000-000000000003",
+    "ssid": "Example AP",
+    "interface": "labap0",
+    "gateway": "10.79.0.1/24",
+    "enabled": true,
+    "channel": 6,
+    "sync": true,
+    "security": "wpa2-ccmp"
+  },
+  "uplinks": {
+    "home": {
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "interface": "wlan0",
+      "ssid": "Example WiFi",
+      "priority": 100,
+      "enabled": true,
+      "metered": false,
+      "kind": "wifi",
+      "owned": false
+    },
+    "mobile": {
+      "uuid": "00000000-0000-0000-0000-000000000002",
+      "interface": "labwan0",
+      "ssid": "Example Phone",
+      "priority": 200,
+      "enabled": true,
+      "metered": true,
+      "kind": "wifi",
+      "owned": true
+    }
+  },
+  "secondary": "labwan0",
+  "release_p2p": false,
+  "monitoring": {
+    "interval": 5,
+    "discovery_interval": 30,
+    "window": 30,
+    "failures": 2,
+    "targets": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ]
+  },
+  "routing": {
+    "mode": "auto",
+    "manual": "",
+    "strict": false,
+    "switch_threshold": 0.2,
+    "metered_penalty": 0
+  },
+  "log_level": "INFO"
+}

@@ -1,0 +1,151 @@
+# Nexus Wi-Fi Router
+
+Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep a phone hotspot as backup, and reach local services even when the internet goes down. Manage it all from the `nexus` command line.
+
+**Experimental 0.2.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
+
+[Quick start](#quick-start) · [Operator guide](docs/README.md) · [CLI reference](docs/commands.md) · [Migration](docs/migration.md) · [Troubleshooting](docs/troubleshooting.md)
+
+## Choose a command
+
+| I want to… | Start here | What it controls |
+| --- | --- | --- |
+| Check the whole router | `nexus status` | Service, boot state, selected path, Wi-Fi and recent measurements |
+| Choose an internet connection | [`nexus wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
+| Inspect the private network | [`nexus lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
+| Manage the wireless network clients join | [`nexus wifi`](docs/networking.md#wi-fi) | Access point, connected stations and password |
+| Tune the router | [`nexus config`](docs/configuration.md) | Persistent settings and validation |
+
+A phone hotspot that **supplies internet** belongs to `wan`. The private network that **your devices join** belongs to `wifi`. Use `lan` to see what happens after a device joins.
+
+```mermaid
+flowchart LR
+    subgraph WAN["WAN · Internet connections"]
+        H["Home Wi-Fi"]
+        P["Phone hotspot"]
+        E["Optional Ethernet"]
+    end
+    H --> R["Nexus chooses an IPv4 route"]
+    P --> R
+    E --> R
+    R --> L["LAN · Gateway, DHCP, DNS forwarding and NAT"]
+    L --> A["Wi-Fi · Private access point"]
+    A --> C["Phones and laptops"]
+    L <--> S["Local services"]
+```
+
+## Before you start
+
+- **Keep a local console available.** A route change can interrupt SSH. Restarting Wi-Fi or changing the gateway can disconnect clients. Existing installations should follow [migration and rollback](docs/migration.md).
+- **Check the radio.** The primary adapter must support a Wi-Fi station and an AP together. A simultaneous phone connection on that radio requires two stations plus an AP. Nexus uses one channel per primary radio. An independent adapter can handle a different channel.
+- **Check the host.** Connect the primary Wi-Fi through NetworkManager and enable autoconnect. Choose a private subnet that avoids upstream, container and VPN routes. Review [security and metered traffic](SECURITY.md).
+
+The Python CLI is tested with simulated system commands. Physical validation of this version is still pending. See the [hardware checklist](docs/troubleshooting.md#physical-validation-still-required).
+
+## Quick start
+
+Run these commands from a reviewed checkout on an Ubuntu test host. The bootstrap installs only the CLI at `/usr/local/bin/nexus`.
+
+```bash
+sudo apt install python3 network-manager iw iproute2 iputils-ping dnsmasq-base wpasupplicant
+sudo python3 -I bootstrap.py --install
+nexus doctor
+nexus install --dry-run
+```
+
+Review the selected station, private gateway and any detected older services. When ready, install the networking service.
+
+```bash
+nexus install
+nexus status
+nexus lan status
+```
+
+1. Enter a phone hotspot SSID or leave it blank to start with one internet connection.
+2. Confirm with `INSTALL`. Enter the private Wi-Fi password and any requested hotspot password at the hidden prompts. Use 8–63 printable ASCII characters.
+3. Join the private SSID, normally `Nexus`, from another device. Check its address and test access to the gateway. Then verify DNS and HTTPS with cellular data disabled on that client.
+
+The installer enables `nexus-router.service` at boot. The CLI requests sudo when needed. See [installation options](docs/installation.md) for custom interfaces, SSIDs and subnets.
+
+## Everyday tasks
+
+### Use a phone as backup
+
+The installer calls the primary Wi-Fi `home`. If you supplied a hotspot during setup, it already exists as `mobile`. Otherwise save it once.
+
+```bash
+nexus wan add --name mobile --ssid "Phone Hotspot" --metered
+```
+
+Test connectivity, select the phone and return to automatic selection.
+
+```bash
+nexus wan list
+nexus wan test mobile
+nexus wan switch mobile --dry-run
+nexus wan switch mobile
+nexus wan status
+nexus wan auto
+```
+
+Manual selection persists across service restarts and reboots. By default Nexus can use a healthy alternative during an outage and return to the requested link when it recovers. [Strict mode](docs/networking.md#manual-selection) has limits on hosts with VPNs, IPv6 or policy routing.
+
+### Diagnose a client connection
+
+```bash
+nexus wifi status
+nexus wifi clients
+nexus lan dhcp
+nexus lan clients
+```
+
+These checks show wireless association, DHCP assignment and recently observed IPv4 traffic. The lists can differ. See [how to read the client lists](docs/networking.md#three-views-of-a-client).
+
+### Change a setting safely
+
+```bash
+nexus config get monitoring.interval
+nexus config set monitoring.interval 10 --dry-run
+nexus config set monitoring.interval 10
+nexus config validate
+```
+
+For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan status --json` or `nexus wifi clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
+
+## How failover works
+
+Nexus probes each enabled, connected link about every five seconds. One responding internet target is enough for a successful round. Two completely missed rounds normally permit failover. With about 30 seconds of history, the router can switch for a 20% quality improvement. A lower numeric priority wins when scores are close.
+
+The service checks the actual IPv4 route after a switch. It can keep the private AP up without a working WAN when the hardware permits. Switching can reset existing sessions. ICMP checks do not test website or DNS availability. Read [routing and recovery](docs/architecture.md#health-and-policy) for details.
+
+## Stop or remove Nexus
+
+Use `nexus stop` for a temporary stop and `nexus start` to resume. To remove the networking setup, use the local console.
+
+```bash
+nexus uninstall --dry-run
+nexus uninstall
+```
+
+Confirm with `REMOVE`. The standalone CLI stays installed. [Removal and recovery](docs/installation.md#removal) explains which resources are restored.
+
+## Development
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+nexus --help
+python -m unittest discover -s tests -v
+python -I bootstrap.py
+python tests/integration/package_help.py dist/nexus
+python -m pip wheel --no-deps . -w dist
+```
+
+CI targets Python 3.10–3.14. [Contributing](CONTRIBUTING.md) covers linting, type checks, coverage and optional isolated routing tests. Read the [source layout](docs/architecture.md#source-layout) and [changelog](CHANGELOG.md) before extending the CLI.
+
+## Roadmap
+
+- Validate installation, channel contention, service recovery and rollback on physical radios.
+- Evaluate optional DNS or HTTPS health checks on networks that filter ICMP.
+- Test additional radio combinations, WPA3 and NetworkManager checkpoints for remote recovery.

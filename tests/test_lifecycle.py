@@ -1,0 +1,139 @@
+import io
+
+from support import Isolated, uid
+
+from nexus import cli
+from nexus.core import state
+from nexus.installation import installer as install
+from nexus.network import profiles
+from nexus.system import AP, MOBILE
+
+
+class LifecycleTests(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.args = cli.parser().parse_args(["install", "--migrate", "--mobile", ""])
+        self.plan = dict(
+            temporary=None,
+            primary_label="Nexus-Primary",
+            primary_id=uid(1),
+            primary="wlan0",
+            old_name="Lab",
+            ssid="Nexus",
+            gateway=self.c.ap.gateway,
+            nxap0=uid(3),
+            ap_label="Nexus-AP",
+            legacy={"nexus-wifi.service": dict(enabled=True, running=True)},
+        )
+        self.calls = []
+        self.fail = False
+        self.bin = self.tmp / "bin"
+        self.bin.touch()
+        self.bin.chmod(0o755)
+        self.mock("sys.argv", [str(self.bin)])
+        self.mock("sys.stdin.isatty", return_value=True)
+        self.mock("builtins.input", return_value="INSTALL")
+        self.mock("getpass.getpass", return_value="test-only")
+        self.mock("sys.stdout", new_callable=io.StringIO)
+        self.mock("sys.stderr", new_callable=io.StringIO)
+        for field, val in dict(
+            DIR=self.tmp / "conf",
+            STATE=self.tmp / "conf/state.json",
+            UNIT=self.tmp / "nexus-router.service",
+            BIN=self.bin,
+            plan=lambda args: self.plan,
+        ).items():
+            self.mock("nexus.installation.installer." + field, val)
+        for mod in (
+            "installation.installer",
+            "installation.migration",
+            "network.profiles",
+        ):
+            self.mock("nexus." + mod + ".run", side_effect=self.run_command)
+            self.mock(
+                "nexus." + mod + ".maybe",
+                side_effect=lambda *a: a[-1]
+                if a[2] == "connection.uuid"
+                else "active"
+                if "is-active" in a
+                else "Nexus-Primary",
+            )
+        self.mock(
+            "nexus.installation.installer.active",
+            side_effect=lambda dev: uid(3) if dev == AP else uid(1),
+        )
+
+    def run_command(self, *args):
+        self.calls.append(args)
+        if self.fail and "enable" in args and "nexus-router.service" in args:
+            raise RuntimeError("simulated systemd failure")
+        if "connection.uuid" in args:
+            return args[-1]
+        return ""
+
+    def check_restore(self):
+        self.assertFalse(install.UNIT.exists())
+        self.assertFalse(install.STATE.exists())
+        self.assertFalse(profiles.path(uid(3)).exists())
+        self.assertIn(("systemctl", "start", "nexus-wifi.service"), self.calls)
+        self.assertIn(
+            ("nmcli", "con", "modify", "uuid", uid(1), "connection.id", "Lab"),
+            self.calls,
+        )
+        self.assertFalse(any("test-only" in str(x) for x in self.calls))
+
+    def test_install_and_restore(self):
+        install.install(self.args)
+        self.assertEqual(install.STATE.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("test-only", install.STATE.read_text())
+        self.assertEqual(profiles.path(uid(3)).stat().st_mode & 0o777, 0o600)
+        self.assertIn(("systemctl", "enable", "--now", install.UNIT.name), self.calls)
+        install.restore(state.read(install.STATE))
+        self.check_restore()
+
+    def test_rollback(self):
+        self.fail = True
+        with self.assertRaisesRegex(RuntimeError, "simulated"):
+            install.install(self.args)
+        self.check_restore()
+
+    def test_migrate_temporary(self):
+        self.plan["temporary"] = uid(4)
+        idx = self.tmp / "index"
+        idx.write_text("4")
+        self.mock("nexus.installation.migration.index", return_value=idx)
+        self.mock("nexus.installation.migration.radio_id", return_value="phy1")
+        self.mock("nexus.installation.migration.active", side_effect=[uid(4), "--"])
+        install.install(self.args)
+        self.assertIn(("nmcli", "dev", "disconnect", MOBILE), self.calls)
+        install.restore(state.read(install.STATE))
+        self.check_restore()
+
+    def test_dry_run(self):
+        self.args.dry_run = True
+        install.install(self.args)
+        self.assertFalse(self.calls)
+        self.assertFalse(install.DIR.exists())
+
+    def test_unsafe_executable(self):
+        self.bin.chmod(0o777)
+        with self.assertRaisesRegex(RuntimeError, "Unsafe"):
+            install.install(self.args)
+        self.assertFalse(self.calls)
+
+    def test_timeout_restores(self):
+        self.mock("nexus.installation.installer.active", return_value=uid(1))
+        self.mock("time.sleep")
+        with self.assertRaisesRegex(RuntimeError, "did not start"):
+            install.install(self.args)
+        self.check_restore()
+
+    def test_choose_unoccupied_lan(self):
+        routes = [dict(dst="10.42.0.0/23", dev="docker0")]
+        self.assertEqual(install.choose_gateway(None, routes), "10.42.2.1/24")
+        with self.assertRaisesRegex(RuntimeError, "overlaps"):
+            install.choose_gateway("10.42.1.1/24", routes)
+
+    def test_reuse_legacy_subnet(self):
+        routes = [dict(dst="10.84.0.0/24", dev=AP, prefsrc="10.84.0.10")]
+        self.assertEqual(install.choose_gateway(None, routes, True), "10.84.0.10/24")

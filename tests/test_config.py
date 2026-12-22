@@ -1,0 +1,203 @@
+import json
+from dataclasses import asdict
+
+from support import Isolated, Routes, uid
+
+from nexus import system
+from nexus.core import state
+from nexus.core.config import Config, State
+from nexus.network import profiles
+from nexus.services import settings, uplinks
+
+
+class ConfigTests(Isolated):
+    def test_legacy(self):
+        legacy = dict(
+            primary="wlan0",
+            primary_id=uid(1),
+            old_name="Lab",
+            primary_label="Nexus-Primary",
+            nxap0=uid(3),
+            nxwan0=uid(2),
+            phone="Phone",
+            ssid="LabAP",
+            fallback=6,
+            legacy={},
+        )
+        st = State.parse(legacy)
+        self.assertEqual(st.config.uplinks["mobile"].uuid, uid(2))
+        self.assertEqual(st.config.primary.interface, "wlan0")
+        self.assertFalse(st.config.release_p2p)
+
+    def test_invalid_values(self):
+        for k, v in [
+            ("monitoring.interval", "true"),
+            ("monitoring.interval", "0"),
+            ("monitoring.window", "-1"),
+            ("monitoring.targets", '["192.0.2.1"]'),
+            ("monitoring.targets", '["bad","bad"]'),
+            ("routing.mode", "manual"),
+            ("routing.switch_threshold", "NaN"),
+            ("ap.ssid", "bad\n"),
+            ("ap.gateway", "192.0.2.0/24"),
+            ("ap.channel", "999"),
+            ("release_p2p", "1"),
+            ("uplinks.home.uuid", "1"),
+        ]:
+            with self.subTest(k=k, v=v), self.assertRaises((RuntimeError, ValueError)):
+                settings.update(k, v)
+            self.assertEqual(state.read(), self.st)
+
+    def test_atomic_and_lock(self):
+        with state.locked(self.st) as st:
+            st.config.update("monitoring.interval", "10")
+            state.save(st)
+        self.assertEqual(settings.show("monitoring.interval"), 10)
+        with self.assertRaisesRegex(RuntimeError, "changed"), state.locked(self.st):
+            self.fail("stale snapshot accepted")
+
+    def test_atomic_failure(self):
+        self.mock("pathlib.Path.replace", side_effect=OSError("no space"))
+        with self.assertRaises(OSError):
+            settings.update("monitoring.interval", "10")
+        self.assertEqual(state.read(), self.st)
+        self.assertEqual(list(self.tmp.iterdir()), [state.STATE])
+
+    def test_symlink_refusal(self):
+        fake = self.tmp / "unsafe"
+        fake.symlink_to(state.STATE)
+        with self.assertRaises(RuntimeError):
+            system.write(fake, "bad")
+        with self.assertRaises(RuntimeError):
+            state.read(fake)
+        self.assertEqual(state.read(), self.st)
+
+    def test_unknown_schema(self):
+        for bad in (
+            {"password": "private"},
+            {"ap": {"interface": "../test"}},
+            {"uplinks": {}},
+        ):
+            with self.assertRaises(RuntimeError):
+                Config.parse(asdict(self.c) | bad)
+
+    def test_secret_does_not_escape(self):
+        secret = "private-value"
+        self.mock("nexus.network.profiles.password", return_value=secret)
+        cmd = self.mock(
+            "nexus.network.profiles.run",
+            side_effect=lambda *a: a[-1] if "connection.uuid" in a else "",
+        )
+        self.mock("nexus.network.profiles.maybe", return_value="")
+        uplinks.add("lab", "wifi", "auto", "Lab2", 200, True, True)
+        f = profiles.path(state.read().config.get_link("lab").uuid)
+        self.assertNotIn(
+            secret, str(cmd.call_args_list) + state.STATE.read_text() + f.read_text()
+        )
+        self.assertNotIn("psk", json.dumps(settings.show()))
+        self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+
+    def test_ap_rollback(self):
+        self.key(self.c.ap)
+        f = profiles.path(self.c.ap.uuid)
+        original = f.read_bytes()
+        self.mock("nexus.network.profiles.password", return_value="new-secret")
+        self.mock("nexus.network.profiles.run", return_value=uid(3))
+        self.mock("nexus.services.settings.active", return_value=uid(3))
+        self.mock("nexus.services.settings.running", return_value=True)
+        recover = self.mock(
+            "nexus.services.settings.reconcile_ap",
+            side_effect=[RuntimeError("start failed"), None],
+        )
+        with self.assertRaisesRegex(RuntimeError, "start failed"):
+            settings.update("ap.ssid", "NewAP")
+        self.assertEqual(recover.call_count, 2)
+        self.assertEqual(f.read_bytes(), original)
+        self.assertEqual(state.read(), self.st)
+
+    def test_password_rotation(self):
+        self.key(self.c.ap)
+        self.mock("nexus.network.profiles.password", return_value="rotated-value")
+        self.mock("nexus.network.profiles.run", return_value=uid(3))
+        self.mock("nexus.services.settings.active", return_value=uid(3))
+        self.mock("nexus.services.settings.running", return_value=True)
+        restart = self.mock("nexus.services.settings.reconcile_ap")
+        settings.update(rotate=True)
+        restart.assert_called_once()
+        self.assertIn(
+            profiles.credential("LabAP", "rotated-value"),
+            profiles.path(uid(3)).read_text(),
+        )
+        self.assertNotIn("rotated-value", state.STATE.read_text())
+
+
+class ProfileTests(Routes):
+    def test_external_protection(self):
+        with self.assertRaises(RuntimeError):
+            uplinks.edit("home", remove=True)
+        with self.assertRaises(RuntimeError):
+            uplinks.edit("home", ssid="other")
+        self.assertEqual(state.read(), self.st)
+
+    def test_edit(self):
+        uplinks.edit("mobile", priority=12)
+        self.assertEqual(settings.show("uplinks.mobile.priority"), 12)
+
+    def test_remove_inactive(self):
+        self.key(self.c.uplinks["mobile"])
+        self.devices.pop("nxwan0")
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        self.mock("nexus.network.profiles.maybe", return_value=uid(2))
+        delete = self.mock("nexus.network.profiles.run")
+        uplinks.edit("mobile", remove=True)
+        delete.assert_called_once_with("nmcli", "con", "delete", "uuid", uid(2))
+        self.assertNotIn("mobile", state.read().config.uplinks)
+
+    def test_disable_pinned(self):
+        self.c.routing.mode = "manual"
+        self.c.routing.manual = "mobile"
+        state.save(self.st)
+        with self.assertRaisesRegex(RuntimeError, "auto"):
+            uplinks.edit("mobile", enabled=False)
+
+    def test_bad_credential_edit_restores_working_profile(self):
+        from nexus.network import profiles
+
+        self.key(self.c.uplinks["mobile"])
+        key = profiles.path(uid(2))
+        before = key.read_bytes()
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        self.mock("nexus.services.uplinks.channel", return_value=("bg", 6))
+        self.mock("nexus.network.profiles.password", return_value="invalid-secret")
+        self.mock("nexus.network.profiles.run", return_value=uid(2))
+        self.mock(
+            "nexus.services.uplinks.disconnect",
+            side_effect=lambda *a: self.devices.pop("nxwan0"),
+        )
+        self.mock(
+            "nexus.services.switching.activate",
+            side_effect=RuntimeError("authentication failed"),
+        )
+        self.mock("nexus.services.switching.disconnect")
+        restored = self.mock("nexus.services.uplinks.activate")
+        with self.assertRaisesRegex(RuntimeError, "authentication"):
+            uplinks.edit("mobile", rotate=True)
+        restored.assert_called_once()
+        self.assertEqual(state.read(), self.st)
+        self.assertEqual(key.read_bytes(), before)
+
+    def test_remove_stale_profile(self):
+        self.devices.pop("nxwan0")
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        self.mock("nexus.network.profiles.maybe", return_value="")
+        uplinks.edit("mobile", remove=True)
+        self.assertNotIn("mobile", state.read().config.uplinks)
+
+    def test_external_ethernet(self):
+        self.devices["eth1"] = uid(12)
+        self.mock("nexus.services.uplinks.maybe", return_value="ethernet")
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        uplinks.add("ethernet", "ethernet", "eth1", "", 50, True, False)
+        self.assertFalse(state.read().config.get_link("ethernet").owned)
+        uplinks.edit("ethernet", remove=True)
+        self.assertEqual(self.devices["eth1"], uid(12))

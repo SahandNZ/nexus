@@ -1,0 +1,150 @@
+# Operating WAN, LAN and Wi-Fi
+
+[Documentation](README.md) · [Command reference](commands.md) · [Settings](configuration.md)
+
+Nexus separates the internet connection, the private IP network and the wireless access point. Start with `nexus status` for an overview, then inspect the relevant group. All examples assume the [system CLI and router service](installation.md) are installed.
+
+## WAN
+
+A WAN profile represents an internet source. The primary NetworkManager Wi-Fi profile is called `home`. The optional phone supplied during installation is called `mobile`.
+
+```bash
+nexus wan list
+nexus wan status --json
+```
+
+| Field | How to interpret it |
+| --- | --- |
+| `saved` | Nexus remembers the profile across reboots. |
+| `enabled` | The policy may use this profile. |
+| `available` | A station can see the SSID on a supported channel, or the connection is up. Channel and device checks still apply. |
+| `connected` | NetworkManager reports the expected profile UUID on its interface. |
+| `healthy` | At least one configured internet target replied in the latest round. A null value means there is no current measurement. |
+| `active` | The effective route to the first target uses this interface. A selected path can still be unhealthy. |
+
+### Add an internet connection
+
+Use `nexus wan add` for interactive setup. The wizard asks about the connection type, device, priority, enabled state and metering. A new Wi-Fi profile also needs an SSID and a privately entered password.
+
+```bash
+nexus wan add --name travel --ssid "Travel WiFi" --metered
+nexus wan priority travel 200
+nexus wan test travel
+```
+
+The default `auto` interface uses the secondary station. Multiple saved profiles can share it, with only one active at a time. For a separate radio, pass its interface with `--interface`. A test can temporarily activate an idle device. It will refuse to evict a different profile.
+
+If a NetworkManager Ethernet profile is already connected, register it using its actual interface name. Replace the example device before running this command.
+
+```bash
+nexus wan add --name wired --type ethernet --interface enp3s0 --priority 50
+```
+
+NetworkManager retains ownership of the primary and external Ethernet profiles. Disabling a profile excludes it from Nexus decisions. NetworkManager can keep an external profile connected and keep its routes.
+
+### Manual selection
+
+```bash
+nexus wan switch travel --dry-run
+nexus wan switch travel --no-strict
+nexus wan status
+```
+
+The preview checks eligibility and radio compatibility. The actual switch can replace a managed station already using the selected interface. It checks the IPv4 address, dynamic gateway and interface-bound probes, then verifies the effective route to each probe target. On failure it attempts to restore the previous connection and owned route. Keep console access available.
+
+Manual selection persists. During an outage, the requested name in `manual` can differ from the actual path in `active`. Nexus normally falls back to a working link and tries to return to the requested one.
+
+```bash
+nexus wan switch travel --strict
+nexus wan switch home --no-strict
+nexus wan auto
+```
+
+Strict mode requests an unreachable main-table IPv4 default when the selected link has no replies. This can interrupt internet access. It cannot guarantee traffic isolation. IPv6, more specific routes, policy tables, other managers and the interval between checks can bypass it. Omitting both flags retains the stored strict preference. Automatic selection ignores that preference.
+
+### Automatic selection
+
+```bash
+nexus wan auto
+nexus wan priority home 100
+nexus config get routing.switch_threshold
+nexus logs -f
+```
+
+The default policy checks each enabled connection about every five seconds. One missed public target need not trigger a switch. Confirmed loss normally requires two fully missed rounds. With enough samples, a challenger can win by improving the quality score by 20%. Lower priority numbers help break close decisions. See the [score calculation](architecture.md#health-and-policy).
+
+Metered Wi-Fi can carry both probes and user traffic. To make a metered connection less attractive while other links are healthy, set a positive `routing.metered_penalty`. Disable a managed profile to keep Nexus from selecting it.
+
+### Maintain saved profiles
+
+```bash
+nexus wan edit travel --rotate
+nexus wan disable travel
+nexus wan enable travel
+nexus wan remove travel --dry-run
+```
+
+Return to automatic selection before disabling or removing the pinned connection. A password or interface change can reconnect a managed station. Removing `home` requires uninstalling the router because that profile anchors the radio configuration.
+
+## LAN
+
+The private LAN currently uses the Nexus Wi-Fi interface. A connected Ethernet WAN remains a separate network. The LAN commands restrict observations to the configured private interface and subnet.
+
+```bash
+nexus lan status
+nexus lan clients --json
+nexus lan dhcp --json
+```
+
+Check `profile_active` to confirm the expected NetworkManager profile is active. Check `gateway_assigned` to see whether the configured gateway address is on that interface. The two configuration flags for DHCP and DNS forwarding reflect the profile's shared IPv4 method. Verify the services from a client before relying on them.
+
+### Three views of a client
+
+| Command | Data source | What an entry means |
+| --- | --- | --- |
+| `nexus wifi clients` | Station list from `iw` | A Wi-Fi station is associated. It may still be waiting for an address. |
+| `nexus lan dhcp` | NetworkManager's interface-specific dnsmasq lease file | An IPv4 lease has not expired. A device can leave before its lease expires. |
+| `nexus lan clients` | Kernel IPv4 neighbor cache | The router has resolved an IP address to a MAC address. A `STALE` entry may remain after disconnect. |
+
+For example, if a laptop is listed by Wi-Fi alone, renew its DHCP lease and check the LAN gateway. If a device uses a static address, it can appear in the neighbor cache without a lease. Generate traffic to the gateway before interpreting an empty cache.
+
+The DHCP report looks for `/var/lib/NetworkManager/dnsmasq-INTERFACE.leases` while the shared profile and gateway are active. An empty list with `leases_available: true` means no valid leases were found in that file. A false flag means lease observations were unavailable, for example because the distribution uses a different path. Nexus ignores malformed, expired and out-of-subnet entries. Client identifiers from the lease file are omitted.
+
+### Change the gateway
+
+Choose a private subnet that does not overlap upstream, Docker or VPN routes. This example uses a gateway address with a prefix. Run it from a local console.
+
+```bash
+nexus lan gateway 10.79.0.1/24 --dry-run
+nexus lan gateway 10.79.0.1/24
+nexus lan status
+```
+
+Nexus validates the address against main-table routes and updates the shared profile. An active AP restarts. Rejoin clients or renew their leases, then use the new gateway address for local access. The Wi-Fi password stays unchanged. With the service stopped, the new gateway takes effect on startup.
+
+## Wi-Fi
+
+The `wifi` group controls the private access point. Use the `wan` group for upstream Wi-Fi profiles.
+
+```bash
+nexus wifi status
+nexus wifi clients
+nexus wifi password --dry-run
+nexus wifi password
+```
+
+Password rotation uses a hidden prompt. Reconnect clients using the new credential after the AP restarts. Change the visible network name with `nexus config set ap.ssid "Lab WiFi"`. This also requires a new passphrase. The AP uses WPA2-Personal, RSN and CCMP.
+
+```bash
+nexus wifi restart --dry-run
+nexus wifi disable --dry-run
+nexus wifi enable --dry-run
+```
+
+A restart drops wireless clients temporarily. Disabling Wi-Fi persists across reboots and takes down the current private LAN. Enabling it starts the AP when the service runs. Use the local console if Wi-Fi is your management path.
+
+### Radio planning
+
+On one physical radio, Nexus keeps the stations and AP on a common supported channel. The supported choices are 1–13 and 36, 40, 44 and 48, subject to the driver and local regulatory rules. A network may be visible on a different channel and still be incompatible. Use another adapter or align the upstream channels.
+
+With automatic synchronization enabled, the AP follows an active station. If no upstream connects, Nexus can keep the current AP channel or use the fallback. The default discovery interval is 30 seconds. Review the [P2P migration notes](migration.md) before allowing Nexus to release idle Wi-Fi Direct resources.
