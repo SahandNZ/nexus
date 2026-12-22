@@ -342,10 +342,10 @@ def table(columns, width):
     return "".join(result)
 
 
-def client_list(frame, report, expanded):
+def client_list(frame, report, expanded, *, standalone=False):
     rows = report.get("clients")
     ap = report.get("ap") or {}
-    if expanded or not rows:
+    if standalone:
         frame.section("CLIENTS", "Wi-Fi  ·  " + ap.get("ssid", "—"))
     if rows is None:
         frame.line(
@@ -407,28 +407,27 @@ def client_list(frame, report, expanded):
             frame.note("", prefix + f"Total ↓ {received}   ↑ {sent}")
 
 
-def interfaces(frame, report, details):
-    ap = report.get("ap") or {}
-    if ap:
-        up = ap.get("connected")
-        rows = report.get("clients")
-        clients = "Clients " + str(
-            len(rows) if rows is not None else value_or_dash(ap.get("client_count"))
-        )
-        info = f"{'UP' if up else 'DOWN'}   {ap.get('ssid', '—')}   {ap.get('interface', '—')}   {ap.get('gateway', '—')}   Ch {ap.get('channel') or '—'}"
-        if not details and up and cells(info + clients) + 20 < frame.outer:
-            frame.section("LAN / AP", info + "   " + clients)
-        elif cells(info + clients) >= frame.width:
-            frame.section("LAN / AP")
-            frame.line(clients, "strong")
-            frame.note("", info, "ok" if up else "warn")
-        else:
-            frame.section("LAN / AP")
-            frame.line(info, "ok" if up else "warn", clients)
+def lan(frame, report, details):
+    ap = report["ap"]
+    up = ap.get("connected")
+    rows = report.get("clients")
+    clients = "Clients " + str(
+        len(rows) if rows is not None else value_or_dash(ap.get("client_count"))
+    )
+    info = f"{'UP' if up else 'DOWN'}   {ap.get('ssid', '—')}   {ap.get('interface', '—')}   {ap.get('gateway', '—')}   Ch {ap.get('channel') or '—'}"
+    if not details and up and cells(info + clients) + 20 < frame.outer:
+        frame.section("LAN / AP", info + "   " + clients)
+    elif cells(info + clients) >= frame.width:
+        frame.section("LAN / AP")
+        frame.line(clients, "strong")
+        frame.note("", info, "ok" if up else "warn")
     else:
         frame.section("LAN / AP")
-        frame.line("No managed AP snapshot", "muted")
+        frame.line(info, "ok" if up else "warn", clients)
+    client_list(frame, report, details)
 
+
+def interfaces(frame, report):
     frame.section("TRAFFIC", "Local interface counters")
     totals = frame.width >= 75
     address = frame.width >= 55
@@ -500,16 +499,18 @@ def interfaces(frame, report, details):
 def dashboard(report, width, details=True, charts=False, clients=False):
     frame = Frame(width)
     if clients:
-        client_list(frame, report, True)
+        client_list(frame, report, True, standalone=True)
         return frame.finish()
     if charts and frame.width >= 30:
         graphs(frame, report)
         return frame.finish()
     overview(frame, report, details)
     wan(frame, report, details)
-    interfaces(frame, report, details)
+    if not report.get("ap"):
+        frame.line("No managed AP snapshot", "muted")
+    interfaces(frame, report)
     if report.get("ap"):
-        client_list(frame, report, details)
+        lan(frame, report, details)
     return frame.finish()
 
 

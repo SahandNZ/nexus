@@ -257,7 +257,26 @@ Station 02:00:00:0a:ab:04 (on nxap0)
         self.assertEqual(len(report["clients"]), 3)
         self.assertNotIn(mac, str(report))
         short = str(dashboard(report, 79, False))
-        self.assertLess(short.index("TRAFFIC"), short.index("CLIENTS"))
+        for width in (79, 120, 150):
+            for details in (False, True):
+                rows = dashboard(report, width, details)
+                titles = [line for style, line in rows if style == "section"]
+                self.assertEqual(
+                    [
+                        name
+                        for line in titles
+                        for name in ("WAN", "TRAFFIC", "LAN / AP", "CLIENTS")
+                        if name in line
+                    ],
+                    ["WAN", "TRAFFIC", "LAN / AP"],
+                )
+                lan = next(i for i, (_, line) in enumerate(rows) if "LAN / AP" in line)
+                self.assertIn("eth0", rows[lan - 1][1])
+                header = next(i for i, (style, _) in enumerate(rows) if style == "bar")
+                self.assertIn("CLIENTS", rows[header][1])
+                self.assertGreater(header, lan)
+                if not details and width >= 120:
+                    self.assertEqual(header, lan + 1)
         self.assertIn("0A:AB:03", short)
         self.assertIn("↓ Download", short)
         self.assertIn("↑ Upload", short)
