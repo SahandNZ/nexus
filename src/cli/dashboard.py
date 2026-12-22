@@ -505,12 +505,12 @@ def dashboard(report, width, details=True, charts=False, clients=False):
         graphs(frame, report)
         return frame.finish()
     overview(frame, report, details)
-    wan(frame, report, details)
-    if not report.get("ap"):
-        frame.line("No managed AP snapshot", "muted")
     interfaces(frame, report)
+    wan(frame, report, details)
     if report.get("ap"):
         lan(frame, report, details)
+    else:
+        frame.line("No managed AP snapshot", "muted")
     return frame.finish()
 
 

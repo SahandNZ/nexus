@@ -213,9 +213,10 @@ class WatchTests(Isolated):
         report["traffic"][1].update(rx=0, tx=None)
         lines = [line for _, line in dashboard(report, 120)]
         self.assertTrue(all(cells(line) == 120 for line in lines))
-        self.assertIn("1.0 KiB ██████████", lines[-3])
-        self.assertIn("512 B █████░░░░░", lines[-3])
-        self.assertIn("0 B ░░░░░░░░░░", lines[-2])
+        first = next(i for i, line in enumerate(lines) if "Interface" in line) + 1
+        self.assertIn("1.0 KiB ██████████", lines[first])
+        self.assertIn("512 B █████░░░░░", lines[first])
+        self.assertIn("0 B ░░░░░░░░░░", lines[first + 1])
         self.assertNotIn("░", str(dashboard(report, 79)))
 
     def test_client_list_matches_associations_and_tracks_client_direction(self):
@@ -257,7 +258,7 @@ Station 02:00:00:0a:ab:04 (on nxap0)
         self.assertEqual(len(report["clients"]), 3)
         self.assertNotIn(mac, str(report))
         short = str(dashboard(report, 79, False))
-        for width in (79, 120, 150):
+        for width in (79, 120, 150, 268):
             for details in (False, True):
                 rows = dashboard(report, width, details)
                 titles = [line for style, line in rows if style == "section"]
@@ -268,10 +269,12 @@ Station 02:00:00:0a:ab:04 (on nxap0)
                         for name in ("WAN", "TRAFFIC", "LAN / AP", "CLIENTS")
                         if name in line
                     ],
-                    ["WAN", "TRAFFIC", "LAN / AP"],
+                    ["TRAFFIC", "WAN", "LAN / AP"],
                 )
+                wan = next(i for i, (_, line) in enumerate(rows) if "WAN" in line)
                 lan = next(i for i, (_, line) in enumerate(rows) if "LAN / AP" in line)
-                self.assertIn("eth0", rows[lan - 1][1])
+                self.assertIn("eth0", rows[wan - 1][1])
+                self.assertGreater(lan, wan + 1)
                 header = next(i for i, (style, _) in enumerate(rows) if style == "bar")
                 self.assertIn("CLIENTS", rows[header][1])
                 self.assertGreater(header, lan)
