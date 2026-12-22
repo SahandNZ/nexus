@@ -118,6 +118,11 @@ class Frame:
         return self.rows
 
 
+def stale(report):
+    checked = report.get("last_check")
+    return bool(checked and time.time() - checked > 90)
+
+
 def overview(frame, report, details):
     checked = report.get("last_check")
     age = f"{max(0, int(time.time() - checked))}s ago" if checked else "waiting"
@@ -131,6 +136,12 @@ def overview(frame, report, details):
     summary = f"{report['service']}  ·  {mode}  ·  Health {age}"
     if not frame.section("ROUTER", summary):
         frame.note("", summary)
+    if stale(report):
+        frame.note(
+            "STALE  ",
+            "WAN measurements are old. Check nexus-router.service logs.",
+            "warn",
+        )
     path = report["path"].split()
     route = f"* {dev}" if dev else "No IPv4 route"
     if profile:
@@ -251,10 +262,13 @@ def wan(frame, report, details):
     for name, u in links.items():
         dev = u["interface"]
         selected = u["connected"] and dev == report["egress"]
-        label = link_label(u)
-        style = {"healthy": "ok", "failed": "bad", "offline": "warn"}.get(
-            label, "normal"
-        )
+        label = "stale" if stale(report) else link_label(u)
+        style = {
+            "stale": "warn",
+            "healthy": "ok",
+            "failed": "bad",
+            "offline": "warn",
+        }.get(label, "normal")
         marker = "*" if selected else " "
         signal = u.get("signal_dbm")
         radio = ""
@@ -315,6 +329,19 @@ def wan(frame, report, details):
         frame.line("Host only  ·  No Nexus health samples", "muted")
 
 
+def table(columns, width):
+    """Positive sizes align left, negative sizes right. Share extra cells between columns."""
+    used = sum(abs(n) for _, n in columns)
+    gaps = max(1, len(columns) - 1)
+    room = max(gaps, min(width, 148) - used)
+    result = []
+    for i, (text, n) in enumerate(columns):
+        if i:
+            result.append(" " * (i * room // gaps - (i - 1) * room // gaps))
+        result.append(field(text, n) if n > 0 else str(text).rjust(-n))
+    return "".join(result)
+
+
 def client_list(frame, report, expanded):
     rows = report.get("clients")
     ap = report.get("ap") or {}
@@ -331,15 +358,16 @@ def client_list(frame, report, expanded):
         return
 
     def table_line(identity, ip, signal, down, up, duration, received, sent, style):
-        text = f"{identity:<8} {ip:<15}"
+        columns = [(identity, 8), (ip, 15)]
         if frame.width >= 39:
-            text += f"  {signal:<13}"
+            columns.append((signal, 13))
         if frame.width >= 65:
-            text += f" {down:>12} {up:>12}"
+            columns.extend([(down, -12), (up, -12)])
         if frame.width >= 75:
-            text += f" {duration:>9}"
+            columns.append((duration, -9))
         if frame.width >= 97:
-            text += f" {received:>10} {sent:>10}"
+            columns.extend([(received, -10), (sent, -10)])
+        text = table(columns, frame.width)
         frame.line(text, style)
 
     table_line(
@@ -424,25 +452,27 @@ def interfaces(frame, report, details):
     reserved = 4 + 2 * rate_width + (20 if address else 0) + (22 if totals else 0)
     longest = max([9] + [cells(row["device"]) for row in report["traffic"]])
     name_width = min(15, longest, max(5, frame.width - reserved))
-    profile_width = max(0, frame.width - reserved - name_width - 2)
+    profile_width = min(26, max(0, frame.width - reserved - name_width - 2))
     profiles = {link["device"]: link.get("profile") or "—" for link in report["links"]}
 
     def line(marker, dev, rx, tx, ip, received, sent, style, profile):
-        text = f"{marker} {field(dev, name_width)}"
+        columns = [(f"{marker} {dev}", name_width + 2)]
         if profile_width >= 10:
-            text += "  " + field(profile, profile_width)
-        text += f" {rx:>{rate_width}} {tx:>{rate_width}}"
+            columns.append((profile, profile_width))
+        columns.extend([(rx, -rate_width), (tx, -rate_width)])
         if address:
-            text += "  " + field(ip, 18)
+            columns.append((ip, 18))
         if totals:
-            text += f" {received:>10} {sent:>10}"
-        frame.line(text, style)
+            columns.extend([(received, -10), (sent, -10)])
+        frame.line(table(columns, frame.width), style)
 
+    # Keep the headers over the numbers, leaving the meter cells blank.
+    spacer = " " * (meter_width + 1) if meter_width else ""
     line(
         " ",
         "Interface",
-        "RX/s",
-        "TX/s",
+        "RX/s" + spacer,
+        "TX/s" + spacer,
         "IPv4",
         "RX total",
         "TX total",
@@ -554,7 +584,8 @@ def interactive(screen, source, interval):
     error = ""
     while True:
         height, width = screen.getmaxyx()
-        width = max(1, width - 1)
+        left = max(0, (width - 150) // 2)
+        width = min(150, max(1, width - 1))
         rows = dashboard(report, width, details, charts, clients)
         if error:
             rows.insert(0, ("warn", "Refresh failed · " + error))
@@ -565,11 +596,11 @@ def interactive(screen, source, interval):
         def put(y, text, style):
             try:
                 if text.startswith("│") and text.endswith("│") and width >= 5:
-                    screen.addstr(y, 0, "│", styles["section"])
-                    screen.addstr(y, 1, text[1:-1], styles[style])
-                    screen.addstr(y, width - 1, "│", styles["section"])
+                    screen.addstr(y, left, "│", styles["section"])
+                    screen.addstr(y, left + 1, text[1:-1], styles[style])
+                    screen.addstr(y, left + width - 1, "│", styles["section"])
                 else:
-                    screen.addstr(y, 0, clip(text, width), styles[style])
+                    screen.addstr(y, left, clip(text, width), styles[style])
             except curses.error:
                 pass  # The terminal may resize between measuring and drawing.
 

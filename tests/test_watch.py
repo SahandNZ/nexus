@@ -370,3 +370,28 @@ Station 02:00:00:0a:ab:04 (on nxap0)
         install = self.mock("nexus.cli.commands.install.install")
         self.assertEqual(cli.main(["install", "--dry-run"]), 0)
         self.assertTrue(install.call_args.args[0].dry_run)
+
+    def test_wide_terminal_layout_and_stale_health(self):
+        report = self.source().read()
+        report["traffic"][0].update(ipv4="100.108.148.100/32", rx=1024, tx=512)
+        report["last_check"] = 1
+        rows = dashboard(report, 150)
+        lines = [s for _, s in rows]
+        i = next(i for i, s in enumerate(lines) if "Interface" in s)
+        header, first = lines[i : i + 2]
+        self.assertIn("STALE", "".join(lines))
+        self.assertIn("100.108.148.100/32", first)
+        self.assertEqual(header.index("IPv4"), first.index("100.108.148.100/32"))
+        self.assertEqual(header.index("RX/s") + 4, first.index("1.0 KiB") + 7)
+        screen = Mock()
+        screen.getmaxyx.return_value = (78, 270)
+        screen.getch.return_value = ord("q")
+        with patch("curses.curs_set"), patch("curses.has_colors", return_value=False):
+            interactive(screen, Mock(read=Mock(return_value=report)), 2)
+        self.assertEqual(screen.addstr.call_args_list[0].args[1], 60)
+        self.assertTrue(
+            all(
+                60 <= c.args[1] and c.args[1] + cells(c.args[2]) <= 210
+                for c in screen.addstr.call_args_list
+            )
+        )
