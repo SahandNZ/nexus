@@ -2,10 +2,10 @@ from ...installation.installer import install
 from ..registry import command
 
 
-def register(subparsers):
+def register(subparsers, name="install"):
     parser = command(
         subparsers,
-        "install",
+        name,
         "configure the AP and enable the router service",
         execute,
         change=True,

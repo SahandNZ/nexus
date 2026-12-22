@@ -1,4 +1,4 @@
-"""Responsive terminal presentation for nexus watch."""
+"""Responsive terminal presentation for nexus router watch."""
 
 import math
 import os
@@ -651,4 +651,6 @@ def watch(interval, count=None):
     try:
         curses.wrapper(interactive, source, interval)
     except curses.error as exc:
-        raise RuntimeError("Terminal unavailable. Try nexus watch --once.") from exc
+        raise RuntimeError(
+            "Terminal unavailable. Try nexus router watch --once."
+        ) from exc

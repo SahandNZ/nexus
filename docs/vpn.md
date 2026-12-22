@@ -22,7 +22,7 @@ Use a personal tailnet and follow institutional device and network policies. Rev
 
 ## Dell to home walkthrough
 
-1. In Ubuntu on WSL2, install the Nexus CLI using the [quick start](../README.md#quick-start) curl command. Skip router provisioning. Do not run `nexus install` on Dell. The CLI detects the Microsoft kernel, uses separate settings under `/var/lib/nexus-client` and never needs a router configuration. Keep the distribution running for inbound SSH. Check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2) and avoid running two VPN clients on the same host.
+1. In Ubuntu on WSL2, install the Nexus CLI using the [quick start](../README.md#quick-start) curl command. Skip router provisioning. Do not run `nexus router setup` on Dell. The CLI detects the Microsoft kernel, uses separate settings under `/var/lib/nexus-client` and never needs a router configuration. Keep the distribution running for inbound SSH. Check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2) and avoid running two VPN clients on the same host.
 
 ```bash
 nexus vpn setup --hostname dell-wsl
@@ -47,7 +47,7 @@ Use the actual peer name or IP from `nexus vpn peers`. Installation uses a tempo
 4. To reach home devices, first verify the AP, network overlap, IPv4 forwarding and firewall. Use the explicit command if you skipped sharing during setup.
 
 ```bash
-nexus lan status
+nexus router lan status
 nexus vpn routes enable
 nexus vpn routes --json
 nexus vpn doctor
@@ -62,11 +62,11 @@ nexus vpn ping zenbook
 ```
 
 7. For direct OpenSSH, use `ssh sahand@ZENBOOK_OVERLAY_IP` or `ssh USER@WSL_OVERLAY_IP` with the real address and an already listening sshd. Verify fingerprints through the existing trusted SSH path. Existing aliases and ProxyJump stay available. No Tailscale SSH server is needed.
-8. Recheck WSL `nexus vpn doctor`, Zenbook `nexus wan status` and normal egress. Confirm no exit node and no Dell advertisements. During a planned failover to the Android hotspot, repeat the peer ping and LAN service test after WAN recovery and again on return to the Archer. Check `nexus vpn doctor` after each switch.
+8. Recheck WSL `nexus vpn doctor`, Zenbook `nexus router wan status` and normal egress. Confirm no exit node and no Dell advertisements. During a planned failover to the Android hotspot, repeat the peer ping and LAN service test after WAN recovery and again on return to the Archer. Check `nexus vpn doctor` after each switch.
 
 ## Settings
 
-Old configurations default to the [example VPN section](config.example.json). Provider is `tailscale`. The independent `enabled` and `subnet_router` booleans record intent from up/down and routes enable/disable. Down preserves saved advertisements for reconnection. Use `nexus config set vpn.advertise_lan false` to block new advertisements after disabling any managed route. The safety settings `accept_routes`, `accept_dns` and `exit_node` must stay false. External preferences are observed separately. Nexus does not reset a running client. Review external settings before resuming a stopped client.
+Old configurations default to the [example VPN section](config.example.json). Provider is `tailscale`. The independent `enabled` and `subnet_router` booleans record intent from up/down and routes enable/disable. Down preserves saved advertisements for reconnection. Use `nexus router config set vpn.advertise_lan false` to block new advertisements after disabling any managed route. The safety settings `accept_routes`, `accept_dns` and `exit_node` must stay false. External preferences are observed separately. Nexus does not reset a running client. Review external settings before resuming a stopped client.
 
 A private ownership record tracks the package, local route and device ID. Existing advertisements are left under external control. Avoid concurrent edits in other clients during changes. Disable managed sharing before changing the AP gateway, switching accounts or removing Nexus. The router snapshot updates on the next monitoring cycle. Older running monitors need a planned service restart to publish VPN intent for unprivileged status.
 

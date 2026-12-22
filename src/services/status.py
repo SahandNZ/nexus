@@ -48,7 +48,7 @@ def uplink_status():
 
 def status():
     if not all(shutil.which(t) for t in ("systemctl", "ip", "nmcli")):
-        raise RuntimeError("Missing system tools. Try nexus doctor.")
+        raise RuntimeError("Missing system tools. Try nexus router doctor.")
     s = snapshot()
     report = {
         "version": __version__,

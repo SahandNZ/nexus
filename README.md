@@ -2,21 +2,25 @@
 
 Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep a phone hotspot as backup, and reach local services even when the internet goes down. Manage it all from the `nexus` command line.
 
-**Experimental 0.5.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
+**Experimental 0.6.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
 
 [Quick start](#quick-start) · [Operator guide](docs/README.md) · [CLI reference](docs/commands.md) · [Migration](docs/migration.md) · [Troubleshooting](docs/troubleshooting.md)
+
+## Interactive menu
+
+Run `nexus` in a terminal. Use ↑ and ↓ to navigate, Enter to select, Esc to go back and Q to exit. Dashboard and Diagnostics summarize the host. Setup offers Router, VPN or both in sequence. WSL hides router options. For automation use the explicit commands below. See [system maintenance](docs/commands.md#system) for CLI updates and rollback.
 
 ## Choose a command
 
 | I want to… | Start here | What it controls |
 | --- | --- | --- |
-| Check the whole router | `nexus status` | Service, boot state, selected path, Wi-Fi and recent measurements |
-| Monitor live traffic | [`nexus watch`](docs/networking.md#live-dashboard) | Current route, transfer rates, WAN quality and Wi-Fi clients |
-| Choose an internet connection | [`nexus wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
-| Inspect the private network | [`nexus lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
-| Manage the wireless network clients join | [`nexus ap`](docs/networking.md#wi-fi) | Access point, connected stations and password |
+| Check the whole router | `nexus router status` | Service, boot state, selected path, Wi-Fi and recent measurements |
+| Monitor live traffic | [`nexus router watch`](docs/networking.md#live-dashboard) | Current route, transfer rates, WAN quality and Wi-Fi clients |
+| Choose an internet connection | [`nexus router wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
+| Inspect the private network | [`nexus router lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
+| Manage the wireless network clients join | [`nexus router ap`](docs/networking.md#wi-fi) | Access point, connected stations and password |
 | Reach home remotely | [`nexus vpn`](docs/vpn.md) | Optional Tailscale peers and LAN routing |
-| Tune the router | [`nexus config`](docs/configuration.md) | Persistent settings and validation |
+| Tune the router | [`nexus router config`](docs/configuration.md) | Persistent settings and validation |
 
 A phone hotspot that **supplies internet** belongs to `wan`. The private network that **your devices join** belongs to `ap`. Use `lan` to see what happens after a device joins.
 
@@ -57,16 +61,16 @@ This executes the [installer](install.sh) from `main`. It verifies a pinned sour
 Check the host and preview the network configuration. On Ubuntu, [install any missing system dependencies](docs/installation.md#router-requirements) first.
 
 ```bash
-nexus doctor
-nexus install --dry-run
+nexus router doctor
+nexus router setup --dry-run
 ```
 
 Review the selected station, private gateway and any detected older services. When ready, install the networking service **from a local console**.
 
 ```bash
-nexus install
-nexus status
-nexus lan status
+nexus router setup
+nexus router status
+nexus router lan status
 ```
 
 1. Enter a phone hotspot SSID or leave it blank to start with one internet connection.
@@ -79,7 +83,7 @@ Router setup enables `nexus-router.service` at boot. See [installation options](
 
 ### Watch the network
 
-Run `nexus watch -n 1` to refresh the dashboard every second without sudo.
+Run `nexus router watch -n 1` to refresh the dashboard every second without sudo.
 
 ![Nexus watch showing the home route, live transfer rates, WAN health graphs and three Wi-Fi clients](docs/watch.svg)
 
@@ -88,8 +92,8 @@ In this simulated example, the star marks `home` as the active path. Its RTT is 
 The **CLIENTS** table at the bottom lists one row per connected device. Use **↑ / ↓** to scroll or press **c** to focus on clients. Press **d** for routing details, **p** to pause, **r** to refresh or **q** to quit. Host routes and counters work before router setup. See [dashboard controls and chart scales](docs/networking.md#live-dashboard).
 
 ```bash
-nexus watch --once
-nexus watch --count 3 -n 1
+nexus router watch --once
+nexus router watch --count 3 -n 1
 ```
 
 ### Use a phone as backup
@@ -97,18 +101,18 @@ nexus watch --count 3 -n 1
 The installer calls the primary Wi-Fi `home`. If you supplied a hotspot during setup, it already exists as `mobile`. Otherwise save it once.
 
 ```bash
-nexus wan add --name mobile --ssid "Phone Hotspot" --metered
+nexus router wan add --name mobile --ssid "Phone Hotspot" --metered
 ```
 
 Test connectivity, select the phone and return to automatic selection.
 
 ```bash
-nexus wan list
-nexus wan test mobile
-nexus wan switch mobile --dry-run
-nexus wan switch mobile
-nexus wan status
-nexus wan auto
+nexus router wan list
+nexus router wan test mobile
+nexus router wan switch mobile --dry-run
+nexus router wan switch mobile
+nexus router wan status
+nexus router wan auto
 ```
 
 Manual selection persists across service restarts and reboots. By default Nexus can use a healthy alternative during an outage and return to the requested link when it recovers. [Strict mode](docs/networking.md#manual-selection) has limits on hosts with VPNs, IPv6 or policy routing.
@@ -118,17 +122,17 @@ Manual selection persists across service restarts and reboots. By default Nexus 
 Use a private terminal. Reset asks twice and can interrupt connected clients. The new AP passphrase is stored in the root-only NetworkManager keyfile. Older installations need one reset before the saved password can be displayed. This leaves WAN credentials alone.
 
 ```bash
-nexus ap password reset
-nexus ap password show
+nexus router ap password reset
+nexus router ap password show
 ```
 
 ### Diagnose a client connection
 
 ```bash
-nexus ap status
-nexus ap clients
-nexus lan dhcp
-nexus lan clients
+nexus router ap status
+nexus router ap clients
+nexus router lan dhcp
+nexus router lan clients
 ```
 
 These checks show wireless association, DHCP assignment and recently observed IPv4 traffic. The lists can differ. See [how to read the client lists](docs/networking.md#three-views-of-a-client).
@@ -136,13 +140,13 @@ These checks show wireless association, DHCP assignment and recently observed IP
 ### Change a setting safely
 
 ```bash
-nexus config get monitoring.interval
-nexus config set monitoring.interval 10 --dry-run
-nexus config set monitoring.interval 10
-nexus config validate
+nexus router config get monitoring.interval
+nexus router config set monitoring.interval 10 --dry-run
+nexus router config set monitoring.interval 10
+nexus router config validate
 ```
 
-For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan status --json` or `nexus ap clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
+For scripts, use `nexus router status --json`, `nexus router wan status --json`, `nexus router lan status --json` or `nexus router ap clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
 
 ## Private remote access
 
@@ -165,11 +169,11 @@ The service checks the actual IPv4 route after a switch. It can keep the private
 
 ## Stop or remove Nexus
 
-Use `nexus stop` for a temporary stop and `nexus start` to resume. To remove the networking setup, use the local console.
+Use `nexus router stop` for a temporary stop and `nexus router start` to resume. To remove the networking setup, use the local console.
 
 ```bash
-nexus uninstall --dry-run
-nexus uninstall
+nexus router uninstall --dry-run
+nexus router uninstall
 ```
 
 Confirm with `REMOVE`. The standalone CLI stays installed. [Removal and recovery](docs/installation.md#removal) explains which resources are restored.

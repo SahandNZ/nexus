@@ -333,7 +333,7 @@ def doctor():
         "Check NetworkManager shared mode.",
         True,
     )
-    check("LAN", bool(r["lan"]), "Verify nexus lan gateway.", True)
+    check("LAN", bool(r["lan"]), "Verify nexus router lan gateway.", True)
     overlaps = network.conflicts(context()[0]) if r["lan"] else None
     check(
         "No conflicting routes",
@@ -367,7 +367,7 @@ def doctor():
     check(
         "WAN and failover",
         active in known if known else None,
-        "Check nexus wan status and link health.",
+        "Check nexus router wan status and link health.",
         True,
     )
     check(

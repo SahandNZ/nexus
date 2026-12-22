@@ -4,6 +4,7 @@ from ....vpn import client, service
 from ...output import emit
 
 HELP = {
+    "config": "show desired and runtime VPN configuration",
     "status": "show the optional VPN",
     "install": "install the signed provider package",
     "setup": "configure VPN interactively",
@@ -35,7 +36,7 @@ def register(subs):
             desc,
             execute,
             change=change,
-            json_output=name in ("status", "peers", "doctor", "routes", "ip"),
+            json_output=name in ("config", "status", "peers", "doctor", "routes", "ip"),
         )
         if name in ("setup", "up"):
             p.add_argument(
@@ -95,7 +96,7 @@ def setup(hostname=None):
     ).lower() in ("y", "yes"):
         service.routes(True)
     elif not r["lan"] and not client.standalone():
-        print("LAN unavailable. Check nexus lan status.")
+        print("LAN unavailable. Check nexus router lan status.")
     print("Checking connectivity. Test a specific peer with nexus vpn ping NAME.")
     code = diagnose(False)
     summary()
@@ -113,6 +114,13 @@ def diagnose(as_json):
 
 
 def execute(args):
+    if not args.operation and not args.json:
+        import sys
+
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            from ...wizard import wizard
+
+            return wizard("vpn")
     op = args.operation or "status"
     p = service.provider()
     if args.dry_run:
@@ -124,7 +132,24 @@ def execute(args):
             "and erase saved identity" if getattr(args, "purge", False) else "",
         )
         return
-    if op == "status":
+    if op == "config":
+        data = service.info()
+        emit(
+            {
+                k: data[k]
+                for k in (
+                    "mode",
+                    "provider",
+                    "desired",
+                    "accept_dns",
+                    "accept_routes",
+                    "advertised_routes",
+                    "exit_node",
+                )
+            },
+            args.json,
+        )
+    elif op == "status":
         if args.json:
             emit(service.info(), True)
         else:

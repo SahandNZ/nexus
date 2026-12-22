@@ -8,14 +8,14 @@ The current CLI uses `wan`, `lan` and `ap` with no aliases for the former group 
 
 | Earlier group or task | Current command |
 | --- | --- |
-| `uplink` and its subcommands | `nexus wan` with the same subcommand and flags |
-| `wifi` and its subcommands | `nexus ap` with the same subcommand and flags, except password rotation |
-| `wifi password` | `nexus ap password reset` |
-| List wireless stations | `nexus ap clients` |
-| Inspect IPv4 neighbors or leases | `nexus lan clients` or `nexus lan dhcp` |
-| Change the private IP and prefix | `nexus lan gateway ADDRESS/PREFIX` |
+| `uplink` and its subcommands | `nexus router wan` with the same subcommand and flags |
+| `wifi` and its subcommands | `nexus router ap` with the same subcommand and flags, except password rotation |
+| `wifi password` | `nexus router ap password reset` |
+| List wireless stations | `nexus router ap clients` |
+| Inspect IPv4 neighbors or leases | `nexus router lan clients` or `nexus router lan dhcp` |
+| Change the private IP and prefix | `nexus router lan gateway ADDRESS/PREFIX` |
 
-For an existing AP, the original passphrase cannot be displayed from a derived key. To migrate during an upgrade, stop the service locally with `nexus stop`, upgrade the CLI, run `nexus ap password reset` while stopped, then run `nexus start`. Verify the AP with `nexus ap status`. Resume the service even if you cancel the reset.
+For an existing AP, the original passphrase cannot be displayed from a derived key. To migrate during an upgrade, stop the service locally with `nexus router stop`, upgrade the CLI, run `nexus router ap password reset` while stopped, then run `nexus router start`. Verify the AP with `nexus router ap status`. Resume the service even if you cancel the reset.
 
 The spelling `access-point` is also unsupported. Keep the existing `ap.*` and `uplinks.*` configuration keys, the `--ap-interface` installation option and the `ap` and `uplinks` JSON fields. The CLI grouping change does not require a network reinstall or a new state schema.
 
@@ -27,15 +27,15 @@ The spelling `access-point` is also unsupported. Keep the existing `ap.*` and `u
 
 ```bash
 sudo python3 -I bootstrap.py --install
-nexus doctor
-nexus install --dry-run --migrate
-nexus install --migrate
-nexus status
-nexus wan test
+nexus router doctor
+nexus router setup --dry-run --migrate
+nexus router setup --migrate
+nexus router status
+nexus router wan test
 ```
 
 4. Reuse the desired private SSID, gateway and password to keep clients paired. Enter the existing phone SSID when prompted. Confirm `INSTALL` only after reviewing the summary. Nexus tracks the former name and enabled/running state of recognized units. It retains the old scripts and profiles. A temporary test station is removed only after verifying its UUID, physical radio and interface index.
-5. If the second station fails with a busy radio, inspect Wi-Fi Direct usage. Only when Wi-Fi Direct is idle and release is acceptable, run `nexus config set release_p2p true`. The installer also accepts `--release-p2p`. The daemon can release a single matching non-netdev P2P device after an activation conflict. This can interrupt discovery. A reboot may be necessary to restore Wi-Fi Direct.
+5. If the second station fails with a busy radio, inspect Wi-Fi Direct usage. Only when Wi-Fi Direct is idle and release is acceptable, run `nexus router config set release_p2p true`. The installer also accepts `--release-p2p`. The daemon can release a single matching non-netdev P2P device after an activation conflict. This can interrupt discovery. A reboot may be necessary to restore Wi-Fi Direct.
 
 ## Python v0.1
 
@@ -45,4 +45,4 @@ Stop the running router using the **old executable** from the console. Use the [
 
 Test DHCP, SSH to the private gateway, DNS and HTTPS from a client with its own cellular data disabled. Test both manual directions, return to auto, turn off an upstream, restore it and check the last decision. Verify offline AP access and reboot recovery before relying on remote administration.
 
-If installation cannot activate the AP it attempts restoration. For an interrupted installation with valid state, inspect the journal and run `nexus uninstall --dry-run` locally before `nexus uninstall`. An unverified leftover interface or unknown unit requires local inspection. A successful uninstall restores recognized legacy service flags and the previous primary label if still managed. A transient station, Wi-Fi Direct discovery and interrupted sessions cannot be reconstructed.
+If installation cannot activate the AP it attempts restoration. For an interrupted installation with valid state, inspect the journal and run `nexus router uninstall --dry-run` locally before `nexus router uninstall`. An unverified leftover interface or unknown unit requires local inspection. A successful uninstall restores recognized legacy service flags and the previous primary label if still managed. A transient station, Wi-Fi Direct discovery and interrupted sessions cannot be reconstructed.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- Add an interactive host-aware menu and Router, VPN and System command groups.
+- Move LAN, WAN, AP and router configuration under `nexus router`. Keep earlier commands as hidden aliases.
+- Add standalone CLI backup, update, restore and removal.
+
 ## 0.5.0 (unreleased)
 
 - Detect standalone WSL2 VPN clients and check OpenSSH without installing router services.

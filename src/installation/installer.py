@@ -98,7 +98,8 @@ def plan(args):
     require(not missing, "Missing tools: " + ", ".join(missing))
     require(not maybe("systemctl", "cat", UNIT.name), "Existing systemd unit detected.")
     require(
-        not any(p.exists() for p in (DIR, UNIT)), "Existing install. Use nexus status."
+        not any(p.exists() for p in (DIR, UNIT)),
+        "Existing install. Use nexus router status.",
     )
     sta = interface(primary_device(args.primary))
     ap = interface(args.ap_interface)
@@ -333,8 +334,7 @@ def install(args):
     if args.release_p2p:
         print("Allow releasing the idle Wi-Fi Direct device on driver contention.")
     if input("Type INSTALL to continue: ") != "INSTALL":
-        print("Cancelled.")
-        return
+        raise RuntimeError("Cancelled.")
 
     st = State.parse(c)
     if phone and capability(c["primary"], 2, 1) is False:
@@ -380,7 +380,7 @@ def install(args):
                 and maybe("systemctl", "is-active", UNIT.name) == "active"
             ):
                 print(
-                    "AP active. Verify the phone uplink with nexus status and nexus logs."
+                    "AP active. Verify the phone uplink with nexus router status and nexus router logs."
                 )
                 return
             time.sleep(1)

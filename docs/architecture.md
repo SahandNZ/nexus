@@ -2,14 +2,14 @@
 
 [Documentation](README.md) · [CLI reference](commands.md) · [Operator walkthrough](networking.md)
 
-The CLI and the systemd service share one validated state file. Command modules define arguments and format output. The service layer coordinates changes, the network adapters run Linux tools, and the selection policy operates on measurements.
+The router CLI and systemd service share one validated state file. The menu launches the same commands as a shell user, preserving privilege checks and cancellation. WSL clients keep independent VPN settings. Command modules define arguments and format output. The service layer coordinates changes, the network adapters run Linux tools, and the selection policy operates on measurements.
 
 | CLI group | Responsibility | Sources |
 | --- | --- | --- |
-| `wan` | Manage internet profiles and choose the effective IPv4 route | NetworkManager, kernel routes, interface-bound probes |
-| `lan` | Inspect addressing, IPv4 neighbors and DHCP leases, and update the private gateway | Shared profile, kernel neighbor table, NetworkManager's dnsmasq lease file |
-| `ap` | Manage the private AP and read associated wireless stations | NetworkManager and `iw` |
-| `config` | Validate, read and update settings | Private state and owned keyfiles |
+| `router wan` | Manage internet profiles and choose the effective IPv4 route | NetworkManager, kernel routes, interface-bound probes |
+| `router lan` | Inspect addressing, IPv4 neighbors and DHCP leases, and update the private gateway | Shared profile, kernel neighbor table, NetworkManager's dnsmasq lease file |
+| `router ap` | Manage the private AP and read associated wireless stations | NetworkManager and `iw` |
+| `router config` | Validate, read and update settings | Private state and owned keyfiles |
 
 The LAN and Wi-Fi controls refer to the same managed interface in this version. The gateway command uses the same validation, profile update and rollback path as `config set ap.gateway`. LAN observations are scoped to the saved profile UUID and subnet. The DHCP command reads lease data on demand and leaves it out of the public health snapshot.
 
@@ -22,6 +22,7 @@ src/
   __main__.py             python -m nexus
   cli/
     main.py               parsing, elevation and exit codes
+    wizard.py             terminal navigation and command selection
     dashboard.py          live terminal display and plain snapshots
     registry.py           explicit command registry
     commands/             one module per command

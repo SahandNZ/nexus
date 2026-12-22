@@ -100,7 +100,8 @@ def guard(c):
     )
     require(forwarding(), "Check NetworkManager shared IPv4 forwarding.")
     require(
-        firewall() is not False, "Review forward-chain restrictions before advertising."
+        firewall() is not False,
+        "Forwarding restrictions detected. LAN was not advertised. Check nftables and iptables FORWARD rules for tailscale0 to the AP. Peer access is independent. Run nexus vpn peers.",
     )
     return str(net)
 

@@ -18,7 +18,7 @@ from .registry import register
 def parser():
     p = argparse.ArgumentParser(
         prog="nexus",
-        description="Manage WAN connections, the private LAN and its Wi-Fi access point.",
+        description="Run nexus without arguments for the interactive menu.",
         allow_abbrev=False,
     )
     p.add_argument("--version", action="version", version=__version__)
@@ -37,6 +37,13 @@ def main(argv=None):
             logging.basicConfig(level=logging.INFO)
             (router.monitor if argv == ["_run"] else router.stop)()
             return 0
+        if not argv:
+            if not sys.stdin.isatty() or not sys.stdout.isatty():
+                parser().print_help()
+                return 0
+            from .wizard import wizard
+
+            return wizard()
         args = parser().parse_args(argv)
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG)
@@ -47,9 +54,22 @@ def main(argv=None):
             and not args.dry_run
         ):
             print("Warning: this SSH session may disconnect.", file=sys.stderr)
+        if args.action == "install" or (
+            args.action == "router" and args.section == "setup"
+        ):
+            from ..vpn.client import standalone
+
+            if standalone():
+                raise RuntimeError("Use nexus vpn setup on WSL.")
         if args.risk and not args.dry_run:
             local_access(args.risk, snapshot().get("ap", {}).get("interface"))
-        if args.privileged and not (args.action in ("install", "vpn") and args.dry_run):
+        if args.privileged and not (
+            args.dry_run
+            and (
+                args.action in ("install", "vpn")
+                or (args.action == "router" and args.section == "setup")
+            )
+        ):
             if os.geteuid():
                 if Path(sys.argv[0]).resolve() != BIN:
                     raise RuntimeError(

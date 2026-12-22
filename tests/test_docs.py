@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from nexus import cli
-from nexus.cli.registry import COMMANDS, GROUPS
+from nexus.cli.registry import GROUPS, ROUTER, SYSTEM
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -16,17 +16,25 @@ DOCS = ROOT / "docs"
 
 class DocumentationTests(unittest.TestCase):
     def test_reference_covers_all_commands(self):
-        expected = set(COMMANDS)
-        expected.update(
-            f"{group} {name}" for group, (_, names) in GROUPS.items() for name in names
-        )
+        expected = {"router " + name for name in ROUTER} | {
+            "system " + name for name in SYSTEM
+        }
+        for group, (_, names) in GROUPS.items():
+            prefix = "" if group == "vpn" else "router "
+            expected.update(prefix + group + " " + name for name in names)
         rows = re.findall(
             r"^\| `nexus ([^`]+)` \|", (DOCS / "commands.md").read_text(), re.M
         )
         actual = set()
         for row in rows:
             parts = row.split()
-            actual.add(" ".join(parts[:2]) if parts[0] in GROUPS else parts[0])
+            actual.add(
+                " ".join(
+                    parts[:3]
+                    if parts[0] == "router" and parts[1] in GROUPS
+                    else parts[:2]
+                )
+            )
         self.assertEqual(actual, expected)
 
     def test_shell_examples_parse(self):

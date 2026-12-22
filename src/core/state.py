@@ -17,7 +17,9 @@ def read(path=None):
         trusted(path, private=True)
         return State.parse(json.loads(path.read_text()))
     except FileNotFoundError:
-        raise RuntimeError("No Nexus installation. Run nexus install first.") from None
+        raise RuntimeError(
+            "No Nexus installation. Run nexus router setup first."
+        ) from None
 
 
 def save(state, path=None):
@@ -28,7 +30,7 @@ def save(state, path=None):
 @contextmanager
 def locked(expected=None):
     if not STATE.parent.exists():
-        raise RuntimeError("No Nexus installation. Run nexus install first.")
+        raise RuntimeError("No Nexus installation. Run nexus router setup first.")
     trusted(STATE.parent, directory=True, private=True)
     fd = os.open(STATE.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:

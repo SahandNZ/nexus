@@ -27,7 +27,7 @@ class CliTests(Isolated):
         args = [(name,) for name in COMMANDS] + [
             (group, name) for group, (_, names) in GROUPS.items() for name in names
         ]
-        self.assertEqual(len(args), 48)
+        self.assertEqual(len(args), 49)
         for a in args:
             with self.subTest(command=a):
                 out = io.StringIO()

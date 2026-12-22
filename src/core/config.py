@@ -164,7 +164,7 @@ class Config:
         return self.uplinks["home"]
 
     def get_link(self, name):
-        require(name in self.uplinks, "Unknown uplink. Run nexus wan list.")
+        require(name in self.uplinks, "Unknown uplink. Run nexus router wan list.")
         return self.uplinks[name]
 
     def validate(self):
@@ -265,7 +265,7 @@ class Config:
         if r.mode == "manual":
             require(
                 self.get_link(r.manual).enabled,
-                "Manual uplink must be enabled. Use nexus wan auto first.",
+                "Manual uplink must be enabled. Use nexus router wan auto first.",
             )
         else:
             require(not r.manual, "Auto mode cannot have a pinned uplink.")
@@ -313,12 +313,14 @@ class Config:
                 "release_p2p",
             }
             or key.startswith("monitoring."),
-            "Unknown or protected key. Use nexus wan commands for profiles.",
+            "Unknown or protected key. Use nexus router wan commands for profiles.",
         )
         previous = self.value(key)
         value = raw if isinstance(previous, str) else json.loads(raw)
         if key == "routing.mode":
-            require(value == "auto", "Select manual mode with nexus wan switch NAME.")
+            require(
+                value == "auto", "Select manual mode with nexus router wan switch NAME."
+            )
             self.routing.manual = ""
         section, _, attr = key.rpartition(".")
         setattr(getattr(self, section) if section else self, attr, value)

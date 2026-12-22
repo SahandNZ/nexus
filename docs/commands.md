@@ -2,10 +2,11 @@
 
 [Documentation](README.md) · [Operator walkthrough](networking.md) · [Settings](configuration.md) · [Migration](migration.md)
 
-Use `nexus --help` for the top level, `nexus wan --help` for a group, and `nexus wan switch --help` for an individual command. Options for a command go after its name. Use `-v` or `--verbose` at the top level or after the final command to send diagnostics to stderr.
+Use `nexus --help` for the top level, `nexus router wan --help` for a group, and `nexus router wan switch --help` for an individual command. Options for a command go after its name. Use `-v` or `--verbose` at the top level or after the final command to send diagnostics to stderr.
 
 | Group | Purpose |
 | --- | --- |
+| [System](#system) | Dashboard, diagnostics and CLI maintenance |
 | [Router](#router) | Installation, service control, diagnostics and logs |
 | [WAN](#wan) | Saved internet profiles, tests and route selection |
 | [LAN](#lan) | Gateway, subnet, IPv4 neighbors and DHCP |
@@ -15,20 +16,35 @@ Use `nexus --help` for the top level, `nexus wan --help` for a group, and `nexus
 
 The system CLI requests sudo when required. Run disruptive operations from a local console. A preview validates the checks available before the change. Successful association, authentication and forwarding still require live verification.
 
+## System
+
+Run `nexus` to open the menu, or `nexus router`, `nexus vpn` or `nexus system` for a module. Without an interactive terminal, bare `nexus` prints help. Use explicit commands in scripts. Old root commands remain hidden aliases, including `nexus install` for `nexus router setup` and `nexus wan list` for `nexus router wan list`.
+
+| Invocation | Effect |
+| --- | --- |
+| `nexus system status [--json]` | Summarize host, router and VPN state |
+| `nexus system doctor` | Check local dependencies and configured services, VPN only in WSL |
+| `nexus system version` | Show the CLI version |
+| `nexus system backup` | Save the installed executable to /var/backups/nexus/cli. Confirm before replacing it |
+| `nexus system update` | Confirm UPDATE to install the archive pinned by the main installer over HTTPS after checksum verification |
+| `nexus system restore` | Confirm RESTORE to replace the executable with the local backup |
+| `nexus system uninstall` | Confirm UNINSTALL after removing managed services to remove only the CLI |
+
+Maintenance targets the bootstrapped CLI. Use `--dry-run` to preview. Updates trust the GitHub repository and HTTPS. Back up before upgrading. Backup and restore exclude settings, network profiles and credentials. Active services are not restarted. A saved CLI backup remains after uninstall.
+
 ## Router
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus status [--json]` | Show version, systemd status, boot state, links, route lookup and the last daemon snapshot. |
-| `nexus watch [-n SECONDS] [--once or --count N]` | Follow the current IPv4 path, interface traffic, router health and Wi-Fi clients. Runs without sudo. See [dashboard controls](networking.md#live-dashboard). |
-| `nexus doctor` | Report dependencies, radio devices and advertised combinations. Missing tools yield exit 1. |
-| `nexus version` | Print the same version as `nexus --version`. |
-| `nexus install [--dry-run]` | Check prerequisites and provision the router. Confirm with `INSTALL` for real changes. |
-| `nexus start [--dry-run]` | Start the installed service. |
-| `nexus stop [--dry-run]` | Stop the service and clean up owned preferences, the AP and managed stations. Boot enablement stays unchanged. |
-| `nexus restart [--dry-run]` | Stop and start the service, temporarily dropping clients. |
-| `nexus logs [-f]` | Show the last 50 journal entries. Use `-f` or `--follow` to stream new ones. Journal access may require sudo. |
-| `nexus uninstall [--dry-run]` | Remove managed profiles and restore recorded legacy state. Confirm with `REMOVE`. |
+| `nexus router status [--json]` | Show version, systemd status, boot state, links, route lookup and the last daemon snapshot. |
+| `nexus router watch [-n SECONDS] [--once or --count N]` | Follow the current IPv4 path, interface traffic, router health and Wi-Fi clients. Runs without sudo. See [dashboard controls](networking.md#live-dashboard). |
+| `nexus router doctor` | Report dependencies, radio devices and advertised combinations. Missing tools yield exit 1. |
+| `nexus router setup [--dry-run]` | Check prerequisites and provision the router. Confirm with `INSTALL` for real changes. |
+| `nexus router start [--dry-run]` | Start the installed service. |
+| `nexus router stop [--dry-run]` | Stop the service and clean up owned preferences, the AP and managed stations. Boot enablement stays unchanged. |
+| `nexus router restart [--dry-run]` | Stop and start the service, temporarily dropping clients. |
+| `nexus router logs [-f]` | Show the last 50 journal entries. Use `-f` or `--follow` to stream new ones. Journal access may require sudo. |
+| `nexus router uninstall [--dry-run]` | Remove managed profiles and restore recorded legacy state. Confirm with `REMOVE`. |
 
 ### Installation options
 
@@ -50,17 +66,17 @@ All state changes and connection tests accept `--dry-run`. A test can temporaril
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus wan list [--json]` | List saved profiles, enabled state, availability, connection details and recent health. |
-| `nexus wan status [--json]` | Show routing mode, manual pin, effective selection, last decision and link details. |
-| `nexus wan add` | Prompt for missing details or use the options below. Wi-Fi passwords are entered privately. |
-| `nexus wan edit NAME` | Prompt for one field or apply the specified profile options. |
-| `nexus wan remove NAME` | Remove a saved entry and its owned profile. The primary `home` entry stays until uninstall. |
-| `nexus wan switch NAME` | Verify a path and persist manual selection. Use `--strict` to suppress fallback or `--no-strict` to allow it. |
-| `nexus wan auto` | Clear the manual pin and resume automatic selection. |
-| `nexus wan test [NAME] [--json]` | Test one or all enabled profiles. Exit 1 if any attempted test fails or none succeeds. |
-| `nexus wan priority NAME VALUE` | Set priority from 0 to 65535. Lower wins at similar quality. |
-| `nexus wan enable NAME` | Include a link in discovery and selection. |
-| `nexus wan disable NAME` | Exclude a link and disconnect a managed Wi-Fi profile. Clear a manual pin first. |
+| `nexus router wan list [--json]` | List saved profiles, enabled state, availability, connection details and recent health. |
+| `nexus router wan status [--json]` | Show routing mode, manual pin, effective selection, last decision and link details. |
+| `nexus router wan add` | Prompt for missing details or use the options below. Wi-Fi passwords are entered privately. |
+| `nexus router wan edit NAME` | Prompt for one field or apply the specified profile options. |
+| `nexus router wan remove NAME` | Remove a saved entry and its owned profile. The primary `home` entry stays until uninstall. |
+| `nexus router wan switch NAME` | Verify a path and persist manual selection. Use `--strict` to suppress fallback or `--no-strict` to allow it. |
+| `nexus router wan auto` | Clear the manual pin and resume automatic selection. |
+| `nexus router wan test [NAME] [--json]` | Test one or all enabled profiles. Exit 1 if any attempted test fails or none succeeds. |
+| `nexus router wan priority NAME VALUE` | Set priority from 0 to 65535. Lower wins at similar quality. |
+| `nexus router wan enable NAME` | Include a link in discovery and selection. |
+| `nexus router wan disable NAME` | Exclude a link and disconnect a managed Wi-Fi profile. Clear a manual pin first. |
 
 ### Profile options
 
@@ -81,10 +97,10 @@ The CLI never takes a password as an argument. See [WAN examples](networking.md#
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus lan status [--json]` | Report the private interface, configured subnet and gateway, assigned IPv4 addresses and NetworkManager sharing settings. |
-| `nexus lan clients [--json]` | Show IPv4 neighbors on the Nexus LAN with MAC address and neighbor state. |
-| `nexus lan dhcp [--json]` | Show shared-mode configuration and unexpired IPv4 leases when the interface-specific file is available. |
-| `nexus lan gateway ADDRESS/PREFIX [--dry-run]` | Validate and save the gateway. Applying a new address restarts active private Wi-Fi. Clients may need to renew DHCP. |
+| `nexus router lan status [--json]` | Report the private interface, configured subnet and gateway, assigned IPv4 addresses and NetworkManager sharing settings. |
+| `nexus router lan clients [--json]` | Show IPv4 neighbors on the Nexus LAN with MAC address and neighbor state. |
+| `nexus router lan dhcp [--json]` | Show shared-mode configuration and unexpired IPv4 leases when the interface-specific file is available. |
+| `nexus router lan gateway ADDRESS/PREFIX [--dry-run]` | Validate and save the gateway. Applying a new address restarts active private Wi-Fi. Clients may need to renew DHCP. |
 
 DHCP and DNS forwarding use NetworkManager shared mode. See [three views of a client](networking.md#three-views-of-a-client) for differences between neighbor, lease and station lists.
 
@@ -92,22 +108,22 @@ DHCP and DNS forwarding use NetworkManager shared mode. See [three views of a cl
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus ap status [--json]` | Show the private SSID, interface, gateway, channel, security and association count. |
-| `nexus ap clients [--json]` | List associated stations and signal measurements where available. |
-| `nexus ap restart [--dry-run]` | Reactivate the AP and verify its gateway. Requires an enabled AP and running service. |
-| `nexus ap password reset [--dry-run]` | Replace the private WPA2 passphrase through a hidden prompt. Enter the new password twice. Clients need the new key. |
-| `nexus ap password show` | Display the saved AP password in an interactive terminal with sudo. Older derived keys require a reset first. |
-| `nexus ap enable [--dry-run]` | Persist enablement and start the AP if the service is running. |
-| `nexus ap disable [--dry-run]` | Stop the private AP and keep it disabled across service restarts. |
+| `nexus router ap status [--json]` | Show the private SSID, interface, gateway, channel, security and association count. |
+| `nexus router ap clients [--json]` | List associated stations and signal measurements where available. |
+| `nexus router ap restart [--dry-run]` | Reactivate the AP and verify its gateway. Requires an enabled AP and running service. |
+| `nexus router ap password reset [--dry-run]` | Replace the private WPA2 passphrase through a hidden prompt. Enter the new password twice. Clients need the new key. |
+| `nexus router ap password show` | Display the saved AP password in an interactive terminal with sudo. Older derived keys require a reset first. |
+| `nexus router ap enable [--dry-run]` | Persist enablement and start the AP if the service is running. |
+| `nexus router ap disable [--dry-run]` | Stop the private AP and keep it disabled across service restarts. |
 
 ## Config
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus config show` | Print the settings as JSON without credential material. |
-| `nexus config get KEY` | Read a dotted key such as `monitoring.interval`. Strings print as text, other values as JSON. |
-| `nexus config set KEY VALUE [--dry-run]` | Validate and commit a supported field. Use plain strings and JSON for numbers, booleans or lists. |
-| `nexus config validate` | Check the saved schema, UUIDs, relationships and ranges. |
+| `nexus router config show` | Print the settings as JSON without credential material. |
+| `nexus router config get KEY` | Read a dotted key such as `monitoring.interval`. Strings print as text, other values as JSON. |
+| `nexus router config set KEY VALUE [--dry-run]` | Validate and commit a supported field. Use plain strings and JSON for numbers, booleans or lists. |
+| `nexus router config validate` | Check the saved schema, UUIDs, relationships and ranges. |
 
 See [the settings reference](configuration.md) for editable fields, limits and a sample configuration.
 
@@ -134,15 +150,16 @@ JSON output goes to stdout without progress text or ANSI formatting. Check the e
 | 2 | Invalid command or arguments |
 | 130 | Interrupted at the terminal |
 
-`nexus logs` forwards the journal reader's exit code. Keep reports private because they may contain identifying network metadata.
+`nexus router logs` forwards the journal reader's exit code. Keep reports private because they may contain identifying network metadata.
 
 ## VPN
 
-See the [operator guide](vpn.md). `nexus vpn` defaults to status. Mutations accept `--dry-run` for an action preview only. Use `--verbose` after a command for diagnostics.
+See the [operator guide](vpn.md). `nexus vpn` opens the menu interactively and defaults to status in pipes. Mutations accept `--dry-run` for an action preview only. Use `--verbose` after a command for diagnostics.
 
 | Command | Effect |
 | --- | --- |
 | `nexus vpn status [--json]` | Read live state and saved intent |
+| `nexus vpn config [--json]` | Compare VPN settings with live preferences |
 | `nexus vpn install` | Install the signed client and start its daemon |
 | `nexus vpn setup [--hostname NAME]` | Interactive login. WSL uses client mode and skips LAN sharing |
 | `nexus vpn up [--hostname NAME]` | Connect or request authentication |

@@ -88,16 +88,68 @@ def command(
     return p
 
 
-def register(parser):
-    subs = parser.add_subparsers(dest="action", required=True)
-    for name in COMMANDS:
-        import_module(".commands." + name, __package__).register(subs)
-    for group, (helptext, names) in GROUPS.items():
+ROUTER = {
+    "setup" if name == "install" else name: name
+    for name in COMMANDS
+    if name != "version"
+}
+SYSTEM = ("status", "doctor", "version", "update", "backup", "restore", "uninstall")
+
+
+class Legacy:
+    """Accept old argv without advertising the old spelling in root help."""
+
+    def __init__(self, subs):
+        self.subs = subs
+
+    def add_parser(self, name, **kwargs):
+        kwargs.pop("help", None)
+        return self.subs.add_parser(name, **kwargs)
+
+
+def router_commands(subs, legacy=False):
+    for public, module in ROUTER.items():
+        handler = import_module(".commands." + module, __package__)
+        if module == "install":
+            handler.register(subs, name=module if legacy else public)
+        else:
+            handler.register(subs)
+    for group, (description, names) in GROUPS.items():
         if group == "vpn":
-            import_module(".commands.vpn", __package__).register(subs)
             continue
-        nested = subs.add_parser(
-            group, help=helptext, description=helptext
-        ).add_subparsers(dest="operation", required=True)
+        section = subs.add_parser(
+            group, help=description, description=description, allow_abbrev=False
+        )
+        nested = section.add_subparsers(dest="operation", required=legacy)
         for name in names:
             import_module(f".commands.{group}.{name}", __package__).register(nested)
+
+
+def register(parser):
+    subs = parser.add_subparsers(
+        dest="action", required=True, metavar="{router,vpn,system}"
+    )
+    for name, desc in (
+        ("router", "manage WAN, LAN, access point and routing"),
+        ("system", "inspect and maintain Nexus"),
+    ):
+        group = command(subs, name, desc, open_menu)
+        nested = group.add_subparsers(dest="section")
+        if name == "router":
+            router_commands(nested)
+        else:
+            import_module(".maintenance", __package__).register(nested)
+    import_module(".commands.vpn", __package__).register(subs)
+    old = Legacy(subs)
+    router_commands(old, legacy=True)
+    import_module(".commands.version", __package__).register(old)
+
+
+def open_menu(args):
+    from .wizard import wizard
+
+    return wizard(
+        "router " + args.section
+        if args.action == "router" and args.section
+        else args.action
+    )
