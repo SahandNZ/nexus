@@ -22,7 +22,7 @@ Use a personal tailnet and follow institutional device and network policies. Rev
 
 ## Dell to home walkthrough
 
-1. In Ubuntu on WSL2, install the Nexus CLI from a reviewed checkout of this branch with `sudo python3 -I bootstrap.py --install`. Skip router provisioning. Do not run `nexus install` on Dell. The CLI detects the Microsoft kernel, uses separate settings under `/var/lib/nexus-client` and never needs a router configuration. Keep the distribution running for inbound SSH. Check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2) and avoid running two VPN clients on the same host.
+1. In Ubuntu on WSL2, install the Nexus CLI using the [quick start](../README.md#quick-start) curl command. Skip router provisioning. Do not run `nexus install` on Dell. The CLI detects the Microsoft kernel, uses separate settings under `/var/lib/nexus-client` and never needs a router configuration. Keep the distribution running for inbound SSH. Check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2) and avoid running two VPN clients on the same host.
 
 ```bash
 nexus vpn setup --hostname dell-wsl
