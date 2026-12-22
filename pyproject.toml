@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexus-wifi-router"
-version = "0.3.0"
+version = "0.3.1"
 description = "Manage a private Wi-Fi AP and multiple IPv4 uplinks on Linux"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,9 +12,6 @@ dependencies = []
 
 [project.scripts]
 nexus = "nexus.cli:entrypoint"
-
-[tool.setuptools.packages.find]
-where = ["src"]
 
 [tool.ruff]
 target-version = "py310"

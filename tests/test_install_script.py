@@ -51,7 +51,7 @@ cp source.tar.gz "$2"
 
     def test_pipe_preview_builds_and_checks_cli(self):
         with tarfile.open(self.archive, "w:gz") as archive:
-            for path in [ROOT / "bootstrap.py", *(ROOT / "src/nexus").rglob("*.py")]:
+            for path in [ROOT / "bootstrap.py", *(ROOT / "src").rglob("*.py")]:
                 archive.add(path, f"nexus-{self.revision}/{path.relative_to(ROOT)}")
         digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
         self.script = re.sub(r"sha256=[0-9a-f]{64}", "sha256=" + digest, self.script)

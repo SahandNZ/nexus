@@ -2,10 +2,12 @@
 
 import logging
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from ..core.config import require
 from ..system import HEALTH, active, channel, maybe, run, write
+from .profiles import prepared_ap
 from .wireless import available, check_radio, idle_p2p, radio_id
 
 
@@ -97,7 +99,8 @@ def activate(c, u, radio):
         "NetworkManager profile missing. Check the saved UUID.",
     )
     prepare(c, dev)
-    if u is not c.primary:
+    is_ap = u is c.ap
+    if not is_ap and u is not c.primary:
         band, ch = radio
         run(
             "nmcli",
@@ -111,11 +114,22 @@ def activate(c, u, radio):
             "wifi.channel",
             str(ch),
         )
-    run("nmcli", "-w", "25", "con", "up", "uuid", u.uuid, "ifname", dev)
-    require(
-        active(dev) == u.uuid and channel(dev) == radio,
-        "Activation did not produce the requested channel and UUID.",
-    )
+    with prepared_ap(u, radio) if is_ap else nullcontext():
+        run(
+            "nmcli",
+            "-w",
+            "30" if is_ap else "25",
+            "con",
+            "up",
+            "uuid",
+            u.uuid,
+            "ifname",
+            dev,
+        )
+        require(
+            active(dev) == u.uuid and channel(dev) == radio,
+            "Activation did not produce the requested channel and UUID.",
+        )
 
 
 def connection_radio(c, u, cache):

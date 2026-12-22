@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.1 (unreleased)
+
+- Save the AP band and channel in its managed profile before activation. Synchronize a matching older NetworkManager runtime profile and restore both files on activation failure.
+- Move Python sources directly into `src/` while retaining the public `nexus` imports and executable.
+
+## 0.3.0
 
 - Renamed the private Wi-Fi group to `ap`. Use `nexus ap password reset` to enter a new passphrase twice and `nexus ap password show` to display it in a terminal.
 - New AP passwords are stored in the root-only NetworkManager keyfile. Existing profiles keep their derived keys until reset. WAN storage is unchanged.

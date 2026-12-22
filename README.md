@@ -2,7 +2,7 @@
 
 Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep a phone hotspot as backup, and reach local services even when the internet goes down. Manage it all from the `nexus` command line.
 
-**Experimental 0.3.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
+**Experimental 0.3.1** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
 
 [Quick start](#quick-start) · [Operator guide](docs/README.md) · [CLI reference](docs/commands.md) · [Migration](docs/migration.md) · [Troubleshooting](docs/troubleshooting.md)
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def check(executable):
-    root = Path(__file__).resolve().parents[2] / "src" / "nexus" / "cli" / "commands"
+    root = Path(__file__).resolve().parents[2] / "src" / "cli" / "commands"
     exe = Path(executable).resolve()
     with tempfile.TemporaryDirectory() as tmp:
 

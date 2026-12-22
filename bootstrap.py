@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import tempfile
 import zipapp
 import zipfile
@@ -32,13 +33,20 @@ if args.install:
 target.parent.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     out = Path(tmp) / "app"
+    staging = Path(tmp) / "staging"
+    source = ROOT / "src"
+    for module in source.rglob("*.py"):
+        if module.is_symlink() or not module.is_file():
+            parser.error(f"Expected a regular source file: {module}")
+        dest = staging / "nexus" / module.relative_to(source)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(module, dest, follow_symlinks=False)
     zipapp.create_archive(
-        ROOT / "src",
+        staging,
         out,
         interpreter="/usr/bin/python3 -I",
         main="nexus.cli:entrypoint",
         compressed=True,
-        filter=lambda p: p.parts[0] == "nexus" and p.suffix == ".py",
     )
     out.chmod(0o755)
     out.replace(target)

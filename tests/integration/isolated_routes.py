@@ -28,7 +28,7 @@ def run_isolated():
         "import sys; sys.path[:0] = sys.argv[1:3]; "
         "from isolated_routes import exercise; exercise(sys.argv[3])",
         str(here),
-        str(here.parents[1] / "src"),
+        str(here.parents[1] / "dist" / "nexus"),
         parent,
     ]
     return subprocess.call(command)

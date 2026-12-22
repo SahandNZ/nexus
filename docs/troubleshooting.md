@@ -25,6 +25,12 @@ Follow the path from the client to the internet. Stop at the first failed step.
 
 If a script fails with “invalid choice”, check the [command group changes](migration.md#updating-cli-scripts) and confirm the installed executable with `command -v nexus`.
 
+## A saved AP password is rejected
+
+A temporary NetworkManager profile under `/run` can override the saved profile under `/etc` despite having the same UUID. Version 0.3.1 writes the AP channel and band to the saved profile. On activation it also updates a matching temporary copy after verifying ownership, permissions, UUID, interface and AP mode. No new temporary AP copy is created.
+
+Follow the [upgrade steps](installation.md#upgrades) from a local console. After starting the service, check `nexus ap status` and reconnect a client using the saved password. Confirm association with `nexus ap clients` and DHCP with `nexus lan dhcp`. A running service alone does not establish that authentication succeeded.
+
 ## Physical validation still required
 
 1. Install with one upstream and verify a client receives DHCP, resolves DNS and reaches the private gateway over SSH where allowed.

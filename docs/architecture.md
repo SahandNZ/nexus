@@ -15,8 +15,10 @@ The LAN and Wi-Fi controls refer to the same managed interface in this version. 
 
 ## Source layout
 
+The `src/` directory maps directly to the Python package `nexus`. Editable installs and wheels use the mapping in `setup.py`. The standalone build stages the same modules under `nexus/` inside the executable.
+
 ```text
-src/nexus/
+src/
   __main__.py             python -m nexus
   cli/
     main.py               parsing, elevation and exit codes
@@ -38,6 +40,7 @@ docs/                     operator and contributor guidance
 .github/workflows/        CI
 bootstrap.py              standalone build and trusted CLI installation
 install.sh                verified source download and CLI setup
+setup.py                  package discovery and source mapping
 pyproject.toml            wheel metadata and console entry point
 ```
 

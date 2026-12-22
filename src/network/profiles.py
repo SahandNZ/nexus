@@ -7,9 +7,13 @@ import re
 import sys
 import warnings
 from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
 
 from ..core.config import AccessPoint, identifier, interface, require, ssid
 from ..system import KEYS, maybe, run, trusted, write
+
+RUNTIME_KEYS = Path("/run/NetworkManager/system-connections")
 
 
 def password(label):
@@ -95,6 +99,9 @@ def render(u, label, secret):
     )
     extra = "" if ap else ("metered=1" if u.metered else "metered=2")
     ciphers = "pairwise=ccmp;\ngroup=ccmp;" if ap else ""
+    radio = ""
+    if ap:
+        radio = f"band={'bg' if u.channel <= 13 else 'a'}\nchannel={u.channel}\n"
     if not re.fullmatch(r"[0-9a-f]{64}", secret):
         require(ap, "Invalid PSK in the managed keyfile.")
         _decode_passphrase(secret)
@@ -109,7 +116,7 @@ autoconnect=false
 
 [wifi]
 mode={mode}
-ssid={ssid(u.ssid)}
+{radio}ssid={ssid(u.ssid)}
 
 [wifi-security]
 key-mgmt=wpa-psk
@@ -152,6 +159,63 @@ def load(uid, content):
         run("nmcli", "-g", "connection.uuid", "con", "show", "uuid", uid) == uid,
         "Profile failed to load.",
     )
+
+
+def _selected_file(uid):
+    rows = run("nmcli", "-t", "-e", "no", "-f", "UUID,FILENAME", "con", "show")
+    names = [
+        line.partition(":")[2]
+        for line in rows.splitlines()
+        if line.startswith(uid + ":")
+    ]
+    require(len(names) == 1 and names[0], "Cannot identify the active AP profile file.")
+    return Path(names[0])
+
+
+@contextmanager
+def _sync_runtime(ap, content):
+    """Older versions set the channel with --temporary, shadowing /etc until reboot."""
+    selected = _selected_file(ap.uuid)
+    if selected == path(ap.uuid):
+        yield
+        return
+    require(
+        selected.parent == RUNTIME_KEYS and selected.suffix == ".nmconnection",
+        "Unexpected NetworkManager AP profile path.",
+    )
+    trusted(RUNTIME_KEYS, directory=True)
+    trusted(selected, private=True)
+    previous = selected.read_text()
+    for field in (f"uuid={ap.uuid}", f"interface-name={ap.interface}", "mode=ap"):
+        require(
+            field in previous.splitlines(),
+            "Refusing to change an unrelated runtime profile.",
+        )
+    # Retain NetworkManager's link to the persistent file on older installations.
+    metadata = re.search(r"(?ms)^\[\.nmmeta\]\n.*?(?=^\[|\Z)", previous)
+    updated = content + ("\n" + metadata[0] if metadata else "")
+    try:
+        write(selected, updated)
+        run("nmcli", "con", "load", str(selected))
+        require(
+            _selected_file(ap.uuid) in (selected, path(ap.uuid)),
+            "AP profile changed during activation.",
+        )
+        yield
+    except BaseException:
+        write(selected, previous)
+        run("nmcli", "con", "load", str(selected))
+        raise
+
+
+@contextmanager
+def prepared_ap(ap, radio):
+    """Use the station channel while retaining the configured offline fallback."""
+    band, channel = radio
+    require(band == ("bg" if channel <= 13 else "a"), "Invalid AP band.")
+    content = text_for(replace(ap, channel=channel))
+    with change(ap.uuid, content), _sync_runtime(ap, content):
+        yield
 
 
 def delete(uid):

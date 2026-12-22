@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="nexus-build-", dir="/tmp") as tmp:
             if not member.isfile() or ".." in path.parts:
                 continue
             if path != Path("bootstrap.py") and not (
-                path.parts[:2] == ("src", "nexus") and path.suffix == ".py"
+                path.parts[:1] == ("src",) and path.suffix == ".py"
             ):
                 continue
             dest = root / path
