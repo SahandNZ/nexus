@@ -1,11 +1,11 @@
-from ....services.settings import update
-from ...registry import command
+from .....services.settings import update
+from ....registry import command
 
 
 def register(subparsers):
     command(
         subparsers,
-        "password",
+        "reset",
         "rotate the AP password privately",
         execute,
         change=True,

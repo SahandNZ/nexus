@@ -85,7 +85,11 @@ class NetworkTests(unittest.TestCase):
     def test_profile(self):
         secret = "fixture-only"
         profile = profiles.text_for(fixture().config.ap, "Nexus-AP", secret)
-        self.assertNotIn(secret, profile)
+        self.assertIn("psk=" + secret, profile)
+        self.assertNotIn(
+            secret,
+            profiles.text_for(fixture().config.uplinks["mobile"], "Mobile", secret),
+        )
         for item in (
             "group=ccmp;",
             "pairwise=ccmp;",

@@ -41,8 +41,8 @@ class CliTests(Isolated):
 
     def test_only_current_groups_are_accepted(self):
         parser = cli.parser()
-        self.assertEqual(set(GROUPS), {"wan", "lan", "wifi", "config"})
-        for old in ("uplink", "ap", "access-point"):
+        self.assertEqual(set(GROUPS), {"wan", "lan", "ap", "config"})
+        for old in ("uplink", "wifi", "access-point"):
             with (
                 self.subTest(name=old),
                 contextlib.redirect_stderr(io.StringIO()),
@@ -60,9 +60,9 @@ class CliTests(Isolated):
         )
         switch.assert_called_once_with("mobile", True, True)
         update = self.mock(
-            "nexus.cli.commands.wifi.password.update", return_value="Preview."
+            "nexus.cli.commands.ap.password.reset.update", return_value="Preview."
         )
-        self.assertEqual(self.invoke("wifi", "password", "--dry-run")[0], 0)
+        self.assertEqual(self.invoke("ap", "password", "reset", "--dry-run")[0], 0)
         update.assert_called_once_with(rotate=True, dry_run=True)
 
     def test_lan_json(self):
@@ -119,7 +119,7 @@ class CliTests(Isolated):
             for args in (
                 ["wan", "switch"],
                 ["wan", "priority", "test", "bad"],
-                ["wifi", "password", "--password", "x"],
+                ["ap", "password", "reset", "--password", "x"],
                 ["config", "get"],
                 ["lan", "gateway"],
             ):
@@ -132,10 +132,10 @@ class CliTests(Isolated):
             ("wan list", "wan.list.uplinks", {"link": {"connected": False}}),
             ("wan status", "wan.status.uplink_status", {"active": "home"}),
             ("status", "status.status", {"ap": {"enabled": True}}),
-            ("wifi clients", "wifi.clients.clients", [{"signal_dbm": -40}]),
+            ("ap clients", "ap.clients.clients", [{"signal_dbm": -40}]),
         ]:
             self.mock("nexus.cli.commands." + target, return_value=data)
-            self.mock("nexus.cli.commands.wifi.clients.read", return_value=self.st)
+            self.mock("nexus.cli.commands.ap.clients.read", return_value=self.st)
             code, out, err = self.invoke(*command.split(), "--json")
             self.assertEqual(code, 0, err)
             self.assertEqual(json.loads(out), data)

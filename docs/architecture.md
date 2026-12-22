@@ -8,7 +8,7 @@ The CLI and the systemd service share one validated state file. Command modules 
 | --- | --- | --- |
 | `wan` | Manage internet profiles and choose the effective IPv4 route | NetworkManager, kernel routes, interface-bound probes |
 | `lan` | Inspect addressing, IPv4 neighbors and DHCP leases, and update the private gateway | Shared profile, kernel neighbor table, NetworkManager's dnsmasq lease file |
-| `wifi` | Manage the private AP and read associated wireless stations | NetworkManager and `iw` |
+| `ap` | Manage the private AP and read associated wireless stations | NetworkManager and `iw` |
 | `config` | Validate, read and update settings | Private state and owned keyfiles |
 
 The LAN and Wi-Fi controls refer to the same managed interface in this version. The gateway command uses the same validation, profile update and rollback path as `config set ap.gateway`. LAN observations are scoped to the saved profile UUID and subnet. The DHCP command reads lease data on demand and leaves it out of the public health snapshot.
@@ -23,7 +23,7 @@ src/nexus/
     dashboard.py          live terminal display and plain snapshots
     registry.py           explicit command registry
     commands/             one module per command
-      wan/ lan/ wifi/ config/
+      wan/ lan/ ap/ config/
   core/                   typed configuration, migration reader and locking
   installation/           preflight, provisioning, rollback and legacy services
   network/                NetworkManager, LAN, Wi-Fi, SSH, probes and routes

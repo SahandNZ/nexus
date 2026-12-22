@@ -91,12 +91,13 @@ DHCP and DNS forwarding use NetworkManager shared mode. See [three views of a cl
 
 | Invocation | Effect |
 | --- | --- |
-| `nexus wifi status [--json]` | Show the private SSID, interface, gateway, channel, security and association count. |
-| `nexus wifi clients [--json]` | List associated stations and signal measurements where available. |
-| `nexus wifi restart [--dry-run]` | Reactivate the AP and verify its gateway. Requires an enabled AP and running service. |
-| `nexus wifi password [--dry-run]` | Replace the private WPA2 passphrase through a hidden prompt. Clients need the new key. |
-| `nexus wifi enable [--dry-run]` | Persist enablement and start the AP if the service is running. |
-| `nexus wifi disable [--dry-run]` | Stop the private AP and keep it disabled across service restarts. |
+| `nexus ap status [--json]` | Show the private SSID, interface, gateway, channel, security and association count. |
+| `nexus ap clients [--json]` | List associated stations and signal measurements where available. |
+| `nexus ap restart [--dry-run]` | Reactivate the AP and verify its gateway. Requires an enabled AP and running service. |
+| `nexus ap password reset [--dry-run]` | Replace the private WPA2 passphrase through a hidden prompt. Enter the new password twice. Clients need the new key. |
+| `nexus ap password show` | Display the saved AP password in an interactive terminal with sudo. Older derived keys require a reset first. |
+| `nexus ap enable [--dry-run]` | Persist enablement and start the AP if the service is running. |
+| `nexus ap disable [--dry-run]` | Stop the private AP and keep it disabled across service restarts. |
 
 ## Config
 
@@ -122,8 +123,8 @@ JSON output goes to stdout without progress text or ANSI formatting. Check the e
 | `lan status --json` | Object containing `profile_active`, `gateway`, `gateway_assigned`, `subnet`, `ipv4` and sharing flags. |
 | `lan clients --json` | Array of `ipv4`, `mac` and `state` records. State is a list of Linux neighbor flags. |
 | `lan dhcp --json` | LAN status plus `leases_available` and `leases`. Each lease includes `ipv4`, `mac`, `hostname` and `expires_at`. A null expiration represents an unlimited lease. |
-| `wifi status --json` | Object containing `enabled`, `connected`, `ssid`, `interface`, `channel`, `client_count`, `gateway` and `security`. |
-| `wifi clients --json` | Array of `mac` and `signal_dbm` records. |
+| `ap status --json` | Object containing `enabled`, `connected`, `ssid`, `interface`, `channel`, `client_count`, `gateway` and `security`. |
+| `ap clients --json` | Array of `mac` and `signal_dbm` records. |
 
 | Exit code | Meaning |
 | --- | --- |

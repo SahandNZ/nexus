@@ -337,7 +337,7 @@ def install(args):
         print("Second station unsupported. Saving the phone for a separate adapter.")
     files = {
         st.config.ap.uuid: profiles.text_for(
-            st.config.ap, c["ap_label"], profiles.password("AP password: ")
+            st.config.ap, c["ap_label"], profiles.new_ap_password()
         )
     }
     if phone:

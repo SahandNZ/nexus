@@ -24,11 +24,25 @@ def password(label):
             ) from None
 
 
-def credential(name, password):
+def validate_password(password):
     require(
         8 <= len(password) <= 63 and password.isascii() and password.isprintable(),
         "Use 8–63 printable ASCII characters for WPA2.",
     )
+
+
+def new_ap_password():
+    first = password("New AP password: ")
+    validate_password(first)
+    require(
+        first == password("Confirm AP password: "),
+        "Passwords do not match. No changes made.",
+    )
+    return first
+
+
+def credential(name, password):
+    validate_password(password)
     return hashlib.pbkdf2_hmac(
         "sha1", password.encode(), ssid(name).encode(), 4096, 32
     ).hex()
@@ -36,6 +50,39 @@ def credential(name, password):
 
 def path(uid):
     return KEYS / f"nexus-router-{identifier(uid)}.nmconnection"
+
+
+def _stored_key(text):
+    keys = re.findall(r"^psk=(.*)$", text, re.M)
+    require(len(keys) == 1, "Profile needs a new password.")
+    return keys[0]
+
+
+def _decode_passphrase(key):
+    # NetworkManager keyfiles use GLib string escaping.
+    require(re.fullmatch(r"(?:[^\\]|\\[\\s])*", key), "Unsupported keyfile escape.")
+    value = re.sub(r"\\([\\s])", lambda m: " " if m[1] == "s" else "\\", key)
+    validate_password(value)
+    return value
+
+
+def ap_password(ap):
+    f = path(ap.uuid)
+    trusted(f, private=True)
+    text = f.read_text()
+    require(
+        isinstance(ap, AccessPoint)
+        and f"uuid={ap.uuid}\n" in text
+        and "\nmode=ap\n" in text
+        and f"\nssid={ap.ssid}\n" in text,
+        "Unexpected AP profile.",
+    )
+    key = _stored_key(text)
+    require(
+        not re.fullmatch(r"[0-9a-fA-F]{64}", key),
+        "Only a derived key is stored. Run nexus ap password reset once.",
+    )
+    return _decode_passphrase(key)
 
 
 def render(u, label, secret):
@@ -48,9 +95,9 @@ def render(u, label, secret):
     )
     extra = "" if ap else ("metered=1" if u.metered else "metered=2")
     ciphers = "pairwise=ccmp;\ngroup=ccmp;" if ap else ""
-    require(
-        re.fullmatch(r"[0-9a-f]{64}", secret), "Invalid PSK in the managed keyfile."
-    )
+    if not re.fullmatch(r"[0-9a-f]{64}", secret):
+        require(ap, "Invalid PSK in the managed keyfile.")
+        _decode_passphrase(secret)
     require(re.fullmatch(r"[A-Za-z0-9_-]{1,48}", label), "Invalid profile label.")
     return f"""[connection]
 id={label}
@@ -89,11 +136,11 @@ def text_for(u, label=None, pw=None):
             raise RuntimeError("Profile label missing.")
         label = match[1]
         if pw is None:
-            match = re.search(r"^psk=([0-9a-f]{64})$", text, re.M)
-            if not match:
-                raise RuntimeError("Profile needs a new password.")
-            return render(u, label, match[1])
+            return render(u, label, _stored_key(text))
     require(pw is not None, "Password required for a new Wi-Fi profile.")
+    if isinstance(u, AccessPoint):
+        validate_password(pw)
+        return render(u, label, pw.replace("\\", "\\\\").replace(" ", "\\s"))
     return render(u, label, credential(u.ssid, pw))
 
 

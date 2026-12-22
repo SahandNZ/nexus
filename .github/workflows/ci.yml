@@ -53,4 +53,5 @@ jobs:
           nexus --version
           nexus wan switch --help
           nexus lan dhcp --help
-          nexus wifi password --help
+          nexus ap password reset --help
+          nexus ap password show --help

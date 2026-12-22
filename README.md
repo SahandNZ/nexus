@@ -2,7 +2,7 @@
 
 Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep a phone hotspot as backup, and reach local services even when the internet goes down. Manage it all from the `nexus` command line.
 
-**Experimental 0.2.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
+**Experimental 0.3.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
 
 [Quick start](#quick-start) · [Operator guide](docs/README.md) · [CLI reference](docs/commands.md) · [Migration](docs/migration.md) · [Troubleshooting](docs/troubleshooting.md)
 
@@ -14,10 +14,10 @@ Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep 
 | Monitor live traffic | [`nexus watch`](docs/networking.md#live-dashboard) | Current route, transfer rates, WAN quality and Wi-Fi clients |
 | Choose an internet connection | [`nexus wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
 | Inspect the private network | [`nexus lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
-| Manage the wireless network clients join | [`nexus wifi`](docs/networking.md#wi-fi) | Access point, connected stations and password |
+| Manage the wireless network clients join | [`nexus ap`](docs/networking.md#wi-fi) | Access point, connected stations and password |
 | Tune the router | [`nexus config`](docs/configuration.md) | Persistent settings and validation |
 
-A phone hotspot that **supplies internet** belongs to `wan`. The private network that **your devices join** belongs to `wifi`. Use `lan` to see what happens after a device joins.
+A phone hotspot that **supplies internet** belongs to `wan`. The private network that **your devices join** belongs to `ap`. Use `lan` to see what happens after a device joins.
 
 ```mermaid
 flowchart LR
@@ -69,7 +69,7 @@ nexus lan status
 ```
 
 1. Enter a phone hotspot SSID or leave it blank to start with one internet connection.
-2. Confirm with `INSTALL`. Enter the private Wi-Fi password and any requested hotspot password at the hidden prompts. Use 8–63 printable ASCII characters.
+2. Confirm with `INSTALL`. Enter the private Wi-Fi password twice and any requested hotspot password at the hidden prompts. Use 8–63 printable ASCII characters.
 3. Join the private SSID, normally `Nexus`, from another device. Check its address and test access to the gateway. Then verify DNS and HTTPS with cellular data disabled on that client.
 
 Router setup enables `nexus-router.service` at boot. See [installation options](docs/installation.md) for custom interfaces, SSIDs and subnets.
@@ -106,11 +106,20 @@ nexus wan auto
 
 Manual selection persists across service restarts and reboots. By default Nexus can use a healthy alternative during an outage and return to the requested link when it recovers. [Strict mode](docs/networking.md#manual-selection) has limits on hosts with VPNs, IPv6 or policy routing.
 
+### Manage the private AP password
+
+Use a private terminal. Reset asks twice and can interrupt connected clients. The new AP passphrase is stored in the root-only NetworkManager keyfile. Older installations need one reset before the saved password can be displayed. This leaves WAN credentials alone.
+
+```bash
+nexus ap password reset
+nexus ap password show
+```
+
 ### Diagnose a client connection
 
 ```bash
-nexus wifi status
-nexus wifi clients
+nexus ap status
+nexus ap clients
 nexus lan dhcp
 nexus lan clients
 ```
@@ -126,7 +135,7 @@ nexus config set monitoring.interval 10
 nexus config validate
 ```
 
-For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan status --json` or `nexus wifi clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
+For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan status --json` or `nexus ap clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
 
 ## How failover works
 

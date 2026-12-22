@@ -127,7 +127,7 @@ Check `profile_active` to confirm the expected NetworkManager profile is active.
 
 | Command | Data source | What an entry means |
 | --- | --- | --- |
-| `nexus wifi clients` | Station list from `iw` | A Wi-Fi station is associated. It may still be waiting for an address. |
+| `nexus ap clients` | Station list from `iw` | A Wi-Fi station is associated. It may still be waiting for an address. |
 | `nexus lan dhcp` | NetworkManager's interface-specific dnsmasq lease file | An IPv4 lease has not expired. A device can leave before its lease expires. |
 | `nexus lan clients` | Kernel IPv4 neighbor cache | The router has resolved an IP address to a MAC address. A `STALE` entry may remain after disconnect. |
 
@@ -149,21 +149,21 @@ Nexus validates the address against main-table routes and updates the shared pro
 
 ## Wi-Fi
 
-The `wifi` group controls the private access point. Use the `wan` group for upstream Wi-Fi profiles.
+The `ap` group controls the private access point. Use the `wan` group for upstream Wi-Fi profiles.
 
 ```bash
-nexus wifi status
-nexus wifi clients
-nexus wifi password --dry-run
-nexus wifi password
+nexus ap status
+nexus ap clients
+nexus ap password reset --dry-run
+nexus ap password reset
 ```
 
-Password rotation uses a hidden prompt. Reconnect clients using the new credential after the AP restarts. Change the visible network name with `nexus config set ap.ssid "Lab WiFi"`. This also requires a new passphrase. The AP uses WPA2-Personal, RSN and CCMP.
+Enter the new password twice at the hidden prompts. A mismatch leaves the profile unchanged. To display the saved password, run `nexus ap password show` in a private terminal. Redirection and pipes are refused. An older profile containing only a derived key needs one reset before display is possible. Reconnect clients using the new credential after the AP restarts. Change the visible network name with `nexus config set ap.ssid "Lab WiFi"`. This also requires a new passphrase. The AP uses WPA2-Personal, RSN and CCMP.
 
 ```bash
-nexus wifi restart --dry-run
-nexus wifi disable --dry-run
-nexus wifi enable --dry-run
+nexus ap restart --dry-run
+nexus ap disable --dry-run
+nexus ap enable --dry-run
 ```
 
 A restart drops wireless clients temporarily. Disabling Wi-Fi persists across reboots and takes down the current private LAN. Enabling it starts the AP when the service runs. Use the local console if Wi-Fi is your management path.

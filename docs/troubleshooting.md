@@ -17,7 +17,7 @@ Start with `nexus doctor`, `nexus status --json`, `nexus wan status` and `nexus 
 
 Follow the path from the client to the internet. Stop at the first failed step.
 
-1. Run `nexus wifi status` and `nexus wifi clients`. If the device has not associated, check its passphrase, supported band and channel.
+1. Run `nexus ap status` and `nexus ap clients`. If the device has not associated, check its passphrase, supported band and channel.
 2. Run `nexus lan status`. Check the active profile, subnet, assigned gateway and shared IPv4 method.
 3. Run `nexus lan dhcp`. If `leases_available` is false, check the address directly on the client. A distribution can store its lease file elsewhere. If the client lacks an address, renew DHCP and inspect the service journal.
 4. Ask the client to reach the private gateway, then check `nexus lan clients`. A stale neighbor can outlive a connection. A client with a static address can be missing from the lease file.

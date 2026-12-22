@@ -46,7 +46,7 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
             )
             + "."
         )
-    pw = profiles.password("New AP password: ") if rotate or key == "ap.ssid" else None
+    pw = profiles.new_ap_password() if rotate or key == "ap.ssid" else None
     with state.locked(snapshot):
         if ap_change:
             up = active(c.ap.interface) == c.ap.uuid

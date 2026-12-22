@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.3.0 (unreleased)
+
+- Renamed the private Wi-Fi group to `ap`. Use `nexus ap password reset` to enter a new passphrase twice and `nexus ap password show` to display it in a terminal.
+- New AP passwords are stored in the root-only NetworkManager keyfile. Existing profiles keep their derived keys until reset. WAN storage is unchanged.
+
+## 0.2.0
 
 - Added a one-command Bash installer with source verification and a temporary build preview. Router setup remains an explicit step.
 - Added hotspot name and channel checks to installation previews.

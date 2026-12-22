@@ -47,8 +47,8 @@ CLI groups describe user tasks. The version 2 file still uses the existing profi
 | Change an internet profile's priority | `nexus wan priority home 100` | `uplinks.home.priority` |
 | Inspect a saved gateway | `nexus config get ap.gateway` | `ap.gateway` |
 | Preview a LAN address change | `nexus lan gateway 10.79.0.1/24 --dry-run` | `ap.gateway` when applied |
-| Enable the private access point | `nexus wifi enable` | `ap.enabled` |
-| Change the private network name | `nexus config set ap.ssid "Lab WiFi"` | `ap.ssid` and a newly derived key in the managed NetworkManager profile |
+| Enable the private access point | `nexus ap enable` | `ap.enabled` |
+| Change the private network name | `nexus config set ap.ssid "Lab WiFi"` | `ap.ssid` and a new passphrase in the protected NetworkManager profile |
 
 Changing the LAN gateway or private SSID can restart the AP. Plan those changes from a local console. The shared profile provides DHCP and DNS forwarding. The CLI currently exposes their configuration and observed leases without changing independent DHCP pools or DNS upstreams.
 

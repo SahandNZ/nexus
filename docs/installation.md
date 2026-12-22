@@ -42,6 +42,8 @@ nexus install --dry-run
 
 Verify that the selected executable is `/usr/local/bin/nexus`. The bootstrap packages only the Python sources into an isolated zipapp. The CLI uses that trusted system path for privilege elevation and systemd. Run `nexus install` once the preflight is clear, then `nexus status`. The installer writes recovery state before pausing legacy services. It creates root-only keyfiles with fresh UUIDs, sets a local name for the primary connection, enables `nexus-router.service` and waits up to 75 seconds for the AP. If activation fails it attempts to undo these steps. Re-running install refuses an existing unit or state directory.
 
+Enter the private AP password twice when prompted. The optional phone hotspot has a separate password.
+
 The default access point is named `Nexus`. For a new installation the planner chooses a free /24 from 10.42.0.0/16 by inspecting main-table routes. A recognized legacy AP can retain its existing gateway. To use a different private subnet or custom virtual devices, pass the same options to the dry run and installation.
 
 ```bash
@@ -64,10 +66,10 @@ This compares the hotspot with NetworkManager's cached scan results. A channel m
 nexus status
 nexus wan status
 nexus lan status
-nexus wifi status
+nexus ap status
 ```
 
-Check that the service is active and enabled for boot. The private profile should have its configured gateway assigned and use shared IPv4. Join the SSID on a second device and compare `nexus wifi clients`, `nexus lan dhcp` and `nexus lan clients` using the [client checklist](networking.md#three-views-of-a-client). Test local access and external HTTPS separately.
+Check that the service is active and enabled for boot. The private profile should have its configured gateway assigned and use shared IPv4. Join the SSID on a second device and compare `nexus ap clients`, `nexus lan dhcp` and `nexus lan clients` using the [client checklist](networking.md#three-views-of-a-client). Test local access and external HTTPS separately.
 
 ## Upgrades
 

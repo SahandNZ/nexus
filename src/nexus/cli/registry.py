@@ -36,7 +36,7 @@ GROUPS = {
         "inspect LAN clients, DHCP and gateway settings",
         ["status", "clients", "dhcp", "gateway"],
     ],
-    "wifi": [
+    "ap": [
         "manage the private Wi-Fi access point",
         ["status", "clients", "enable", "disable", "restart", "password"],
     ],

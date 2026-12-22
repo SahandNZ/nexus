@@ -125,7 +125,7 @@ class ConfigTests(Isolated):
         settings.update(rotate=True)
         restart.assert_called_once()
         self.assertIn(
-            profiles.credential("LabAP", "rotated-value"),
+            "psk=rotated-value",
             profiles.path(uid(3)).read_text(),
         )
         self.assertNotIn("rotated-value", state.STATE.read_text())

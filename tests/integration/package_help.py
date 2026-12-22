@@ -38,7 +38,7 @@ def check(executable):
             or version.stdout != invoke("version").stdout
         ):
             raise RuntimeError("Version mismatch")
-        for retired in ("uplink", "ap", "access-point"):
+        for retired in ("uplink", "wifi", "access-point"):
             if invoke(retired, "--help").returncode != 2:
                 raise RuntimeError(f"Retired command group accepted: {retired}")
         if invoke("wan", "switch").returncode != 2:

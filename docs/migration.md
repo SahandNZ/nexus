@@ -4,15 +4,18 @@ Use the local console on the server. Confirm a separate management path, save th
 
 ## Updating CLI scripts
 
-The current CLI uses `wan`, `lan` and `wifi` with no aliases for the former group names. Update shell scripts, shortcuts and scheduled jobs before replacing the executable. An unrecognized group exits with code 2.
+The current CLI uses `wan`, `lan` and `ap` with no aliases for the former group names. Update shell scripts, shortcuts and scheduled jobs before replacing the executable. An unrecognized group exits with code 2.
 
 | Earlier group or task | Current command |
 | --- | --- |
 | `uplink` and its subcommands | `nexus wan` with the same subcommand and flags |
-| `ap` and its subcommands | `nexus wifi` with the same subcommand and flags |
-| List wireless stations | `nexus wifi clients` |
+| `wifi` and its subcommands | `nexus ap` with the same subcommand and flags, except password rotation |
+| `wifi password` | `nexus ap password reset` |
+| List wireless stations | `nexus ap clients` |
 | Inspect IPv4 neighbors or leases | `nexus lan clients` or `nexus lan dhcp` |
 | Change the private IP and prefix | `nexus lan gateway ADDRESS/PREFIX` |
+
+For an existing AP, the original passphrase cannot be displayed from a derived key. To migrate during an upgrade, stop the service locally with `nexus stop`, upgrade the CLI, run `nexus ap password reset` while stopped, then run `nexus start`. Verify the AP with `nexus ap status`. Resume the service even if you cancel the reset.
 
 The spelling `access-point` is also unsupported. Keep the existing `ap.*` and `uplinks.*` configuration keys, the `--ap-interface` installation option and the `ap` and `uplinks` JSON fields. The CLI grouping change does not require a network reinstall or a new state schema.
 
