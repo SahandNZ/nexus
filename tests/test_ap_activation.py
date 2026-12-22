@@ -1,7 +1,8 @@
 """AP activation must use the saved password even with a legacy runtime profile."""
 
-from nexus.network import interfaces, profiles
 from support import Isolated
+
+from nexus.network import interfaces, profiles
 
 
 class ActivationTests(Isolated):
