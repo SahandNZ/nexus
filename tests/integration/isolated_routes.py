@@ -16,26 +16,22 @@ from nexus.system import routes, run
 def run_isolated():
     # Always create our own namespace. Never accept a caller-supplied namespace ID.
     parent = os.readlink("/proc/self/ns/net")
+    here = Path(__file__).resolve().parent
     command = [
         "unshare",
-        "--user",
-        "--map-root-user",
+        *([] if os.geteuid() == 0 else ["--user", "--map-root-user"]),
         "--net",
         "--",
         sys.executable,
+        "-I",
         "-c",
-        "from isolated_routes import exercise; exercise(" + repr(parent) + ")",
+        "import sys; sys.path[:0] = sys.argv[1:3]; "
+        "from isolated_routes import exercise; exercise(sys.argv[3])",
+        str(here),
+        str(here.parents[1] / "src"),
+        parent,
     ]
-    env = {
-        **os.environ,
-        "PYTHONPATH": os.pathsep.join(
-            (
-                str(Path(__file__).parent),
-                str(Path(__file__).resolve().parents[2] / "src"),
-            )
-        ),
-    }
-    return subprocess.call(command, env=env)
+    return subprocess.call(command)
 
 
 def exercise(parent):
