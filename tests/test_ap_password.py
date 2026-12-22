@@ -52,7 +52,9 @@ class APPasswordTests(Isolated):
     def test_legacy_key_not_displayed(self):
         key = profiles.credential(self.ap.ssid, "fixture-only")
         self.file.write_text(profiles.render(self.ap, "Lab", key))
-        with self.assertRaisesRegex(RuntimeError, "nexus ap password reset") as error:
+        with self.assertRaisesRegex(
+            RuntimeError, "nexus router ap password reset"
+        ) as error:
             profiles.ap_password(self.ap)
         self.assertNotIn(key, str(error.exception))
         self.assertIn("psk=" + key, profiles.text_for(self.ap))

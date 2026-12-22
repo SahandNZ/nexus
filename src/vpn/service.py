@@ -106,6 +106,34 @@ def route_report():
     }
 
 
+def save_routes(st, node, before, after):
+    """Keep the provider and the local record of route ownership in sync."""
+    if before == after:
+        state.save(st)
+        return
+    p = provider()
+    p.change_routes(before, after)
+    try:
+        state.save(st)
+    except BaseException:
+        # Never roll back a different device or another editor's route list.
+        try:
+            current_node = (p.status().get("Self") or {}).get("ID")
+            current = p.advertisements(p.prefs())
+            require(
+                current_node == node
+                and current is not None
+                and set(current) == set(after),
+                "VPN preferences changed during rollback.",
+            )
+            p.change_routes(current, before)
+        except (RuntimeError, ValueError, OSError) as exc:
+            raise RuntimeError(
+                "Could not save or restore VPN routes. Please inspect nexus vpn routes before retrying."
+            ) from exc
+        raise
+
+
 def routes(enable):
     require(
         not client.standalone(),
@@ -132,6 +160,7 @@ def routes(enable):
             before is not None,
             "Cannot read advertisements. Upgrade Tailscale or check permissions.",
         )
+        after = before
         if enable:
             require(data.get("BackendState") == "Running", "Run nexus vpn up first.")
             assert route is not None
@@ -140,21 +169,21 @@ def routes(enable):
                 "Disable the previous route first.",
             )
             if route not in before:
-                p.change_routes(before, [*before, route])
+                after = [*before, route]
                 st.vpn_route, st.vpn_node = route, node
-            print(
-                "Review access controls and approve",
-                route,
-                "in",
-                p.ADMIN,
-                "→ Edit route settings.",
-            )
         else:
-            if st.vpn_route in before:
-                p.change_routes(before, [r for r in before if r != st.vpn_route])
+            after = [r for r in before if r != st.vpn_route]
             st.vpn_route = st.vpn_node = ""
         c.vpn.subnet_router = enable
-        state.save(st)
+        save_routes(st, node, before, after)
+    if enable:
+        print(
+            "Review access controls and approve",
+            route,
+            "in",
+            p.ADMIN,
+            "→ Edit route settings.",
+        )
 
 
 def install():

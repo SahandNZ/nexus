@@ -1,6 +1,7 @@
 """Pure selection policy. Lower priority numbers and scores win."""
 
 import math
+from itertools import islice
 
 from ..policy import score
 
@@ -22,11 +23,8 @@ def choose(c, hist, current):
         count = c.monitoring.failures
         return n not in hist or (
             len(hist[n]) >= count
-            and all(v is None for row in list(hist[n])[-count:] for v in row)
+            and all(v is None for row in islice(reversed(hist[n]), count) for v in row)
         )
-
-    def cost(n):
-        return score(hist[n]) + r.metered_penalty * c.uplinks[n].metered
 
     def priority(n):
         return c.uplinks[n].priority, n
@@ -49,17 +47,21 @@ def choose(c, hist, current):
         ), "manual fallback" if r.mode == "manual" else "previous uplink unavailable"
     if current not in healthy:
         return current, "confirming loss"
-    ready = [n for n in healthy if len(hist[n]) >= window(c)]
+    needed = window(c)
+    ready = [n for n in healthy if len(hist[n]) >= needed]
     if current not in ready:
         return current, "collecting samples"
-    best = min(ready, key=lambda n: (cost(n), priority(n)))
-    near = min((n for n in ready if cost(n) <= cost(best) * 1.05), key=priority)
-    if priority(near) < priority(current) and cost(near) <= 1.05 * cost(current):
+    costs = {
+        n: score(hist[n]) + r.metered_penalty * c.uplinks[n].metered for n in ready
+    }
+    best = min(ready, key=lambda n: (costs[n], priority(n)))
+    near = min((n for n in ready if costs[n] <= costs[best] * 1.05), key=priority)
+    if priority(near) < priority(current) and costs[near] <= 1.05 * costs[current]:
         return near, "preferred priority at similar quality"
     if (
         best != current
-        and cost(best) < cost(current)
-        and cost(best) <= (1 - r.switch_threshold) * cost(current)
+        and costs[best] < costs[current]
+        and costs[best] <= (1 - r.switch_threshold) * costs[current]
     ):
         return best, "quality improvement exceeded threshold"
     return current, "within hysteresis"

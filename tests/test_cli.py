@@ -141,6 +141,13 @@ class CliTests(Isolated):
             self.assertEqual(json.loads(out), data)
             self.assertNotIn("\x1b", out)
 
+    def test_vpn_json_survives_nested_parser_defaults(self):
+        self.mock("nexus.vpn.service.info", return_value={"installed": False})
+        for args in (["--json"], ["--json", "status"], ["status", "--json"]):
+            code, out, err = self.invoke("vpn", *args)
+            self.assertEqual((code, err), (0, ""))
+            self.assertEqual(json.loads(out), {"installed": False})
+
     def test_missing_dependencies(self):
         self.mock("shutil.which", return_value=None)
         code, out, err = self.invoke("status", "--json")

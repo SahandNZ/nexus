@@ -150,6 +150,19 @@ class WirelessTests(Isolated):
 
 
 class HealthTests(Routes):
+    def test_gateway_reply_cannot_prove_internet_connectivity(self):
+        gateway = self.rr[0]["gateway"]
+        self.c.monitoring.targets = [gateway, "1.1.1.1"]
+        self.mock("nexus.network.health.routes", return_value=self.rr)
+        self.mock("nexus.network.health.addresses", return_value=["192.0.2.3"])
+        probe = self.mock(
+            "nexus.network.health.probe",
+            side_effect=lambda dev, ip: 7 if ip == gateway else None,
+        )
+        report = health.measure(self.c, {"home": self.c.primary})
+        self.assertEqual(report["home"], ([None, None], 7))
+        self.assertEqual(probe.call_count, 2)
+
     def test_single_link_probes(self):
         self.devices.pop("nxwan0")
         self.mock("nexus.network.health.routes", return_value=self.rr)

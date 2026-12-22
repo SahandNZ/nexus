@@ -30,11 +30,14 @@ def metrics(rows):
 def sample(c, u, pool, rr):
     dev = u.interface
     if active(dev) != u.uuid or not addresses(dev):
-        return {}
+        return {}, None
     gw = default_for(dev, rr).get("gateway")
     if not gw:
-        return {}
-    return {ip: pool.submit(probe, dev, ip) for ip in [*c.monitoring.targets, gw]}
+        return {}, None
+    targets = {
+        ip: pool.submit(probe, dev, ip) for ip in c.monitoring.targets if ip != gw
+    }
+    return targets, pool.submit(probe, dev, gw)
 
 
 def measure(c, links):
@@ -42,14 +45,12 @@ def measure(c, links):
     rr = routes()
     with ThreadPoolExecutor(16) as pool:
         jobs = {n: sample(c, u, pool, rr) for n, u in links.items() if u.enabled}
-        for name, probes in jobs.items():
+        for name, (probes, gateway_probe) in jobs.items():
             samples = [
-                probes[ip].result() if probes else None for ip in c.monitoring.targets
+                probes[ip].result() if ip in probes else None
+                for ip in c.monitoring.targets
             ]
-            result[name] = (
-                samples,
-                list(probes.values())[-1].result() if probes else None,
-            )
+            result[name] = samples, gateway_probe.result() if gateway_probe else None
     return result
 
 

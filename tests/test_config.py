@@ -5,8 +5,8 @@ from support import Isolated, Routes, uid
 
 from nexus import system
 from nexus.core import state
-from nexus.core.config import Config, State
-from nexus.network import profiles
+from nexus.core.config import Config, Link, State
+from nexus.network import profiles, routing
 from nexus.services import settings, uplinks
 
 
@@ -132,6 +132,17 @@ class ConfigTests(Isolated):
 
 
 class ProfileTests(Routes):
+    def test_disable_inactive_profile_preserves_shared_station_route(self):
+        self.c.uplinks["spare"] = Link(uid(4), "nxwan0", "Spare")
+        state.save(self.st)
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        routing.apply(self.c, self.c.uplinks["mobile"])
+        before = routing.owned(self.rr)
+        self.assertIsNotNone(before)
+        uplinks.edit("spare", enabled=False)
+        self.assertEqual(routing.owned(self.rr), before)
+        self.assertFalse(state.read().config.uplinks["spare"].enabled)
+
     def test_external_protection(self):
         with self.assertRaises(RuntimeError):
             uplinks.edit("home", remove=True)

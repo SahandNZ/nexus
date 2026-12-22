@@ -84,7 +84,7 @@ def ap_password(ap):
     key = _stored_key(text)
     require(
         not re.fullmatch(r"[0-9a-fA-F]{64}", key),
-        "Only a derived key is stored. Run nexus ap password reset once.",
+        "Only a derived key is stored. Run nexus router ap password reset once.",
     )
     return _decode_passphrase(key)
 

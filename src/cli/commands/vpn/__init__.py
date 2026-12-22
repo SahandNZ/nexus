@@ -77,11 +77,15 @@ def summary():
     emit(report, False, 2)
 
 
-def setup(hostname=None):
+def validate_hostname(hostname):
     if hostname:
         if not client.standalone():
             raise RuntimeError("--hostname is only for a WSL client.")
         client.validate_name(hostname)
+
+
+def setup(hostname=None):
+    validate_hostname(hostname)
     if client.standalone():
         client.preflight()
         print("WSL client mode. No AP, forwarding or subnet advertisement.")
@@ -124,6 +128,11 @@ def execute(args):
     op = args.operation or "status"
     p = service.provider()
     if args.dry_run:
+        validate_hostname(getattr(args, "hostname", None))
+        if op == "routes" and client.standalone():
+            raise RuntimeError(
+                "WSL is a client. Run route management on the Nexus router."
+            )
         print(
             "Would",
             op,

@@ -76,7 +76,10 @@ def command(
         )
     if json_output:
         p.add_argument(
-            "--json", action="store_true", help="print machine-readable JSON"
+            "--json",
+            action="store_true",
+            default=argparse.SUPPRESS,
+            help="print machine-readable JSON",
         )
     p.add_argument(
         "--verbose",
@@ -126,6 +129,8 @@ def router_commands(subs, legacy=False):
 
 
 def register(parser):
+    # Nested parsers must not reset an option already set on the parent.
+    parser.set_defaults(json=False)
     subs = parser.add_subparsers(
         dest="action", required=True, metavar="{router,vpn,system}"
     )

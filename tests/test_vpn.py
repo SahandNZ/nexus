@@ -141,6 +141,33 @@ class VPNTests(Isolated):
         self.assertEqual(self.run_cmd.call_count, 2)
         self.assertEqual(self.prefs["advertise-routes"], "192.168.91.0/24")
 
+    def test_route_save_failure_restores_preferences_and_ownership(self):
+        for enable in (True, False):
+            if not enable:
+                vpn.routes(True)
+            saved = state.read()
+            before = self.prefs.copy()
+            with (
+                patch.object(state, "save", side_effect=OSError("disk full")),
+                self.assertRaisesRegex(OSError, "disk full"),
+            ):
+                vpn.routes(enable)
+            self.assertEqual(self.prefs, before)
+            self.assertEqual(state.read(), saved)
+
+    def test_failed_route_save_does_not_overwrite_concurrent_changes(self):
+        def fail(st):
+            self.prefs["advertise-routes"] = "192.168.33.0/24"
+            raise OSError("disk full")
+
+        with (
+            patch.object(state, "save", side_effect=fail),
+            self.assertRaisesRegex(RuntimeError, "verify|review|inspect"),
+        ):
+            vpn.routes(True)
+        self.assertEqual(self.prefs["advertise-routes"], "192.168.33.0/24")
+        self.run_cmd.assert_called_once()
+
     def test_existing_route(self):
         self.prefs["advertise-routes"] = "10.42.0.0/24"
         vpn.routes(True)
@@ -228,6 +255,18 @@ class VPNTests(Isolated):
             self.assertEqual(cli.main(["vpn", *args, "--dry-run"]), 0)
         with self.assertRaises(RuntimeError):
             ts.ping("--help")
+        self.run_cmd.assert_not_called()
+
+    def test_preview_rejects_incompatible_host_options(self):
+        with patch("sys.stderr", new_callable=io.StringIO):
+            self.assertEqual(
+                cli.main(["vpn", "setup", "--hostname", "lab", "--dry-run"]), 1
+            )
+            self.wsl()
+            self.assertEqual(cli.main(["vpn", "routes", "enable", "--dry-run"]), 1)
+            self.assertEqual(
+                cli.main(["vpn", "up", "--hostname", "invalid name", "--dry-run"]), 1
+            )
         self.run_cmd.assert_not_called()
 
     def test_log_redaction(self):

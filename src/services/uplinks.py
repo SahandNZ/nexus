@@ -94,11 +94,10 @@ def edit(name, *, dry_run=False, remove=False, rotate=False, **values):
     pw = profiles.password("Wi-Fi password: ") if rotate or u.ssid != old.ssid else None
     with state.locked(snapshot):
         content = profiles.text_for(u, pw=pw) if replace and not remove else None
-        up = (
-            old.owned
-            and active(old.interface) == old.uuid
-            and (replace or not u.enabled)
-        )
+        # Several saved profiles can share a station. Its route belongs to the
+        # active profile, even when an inactive sibling is removed or disabled.
+        current = active(old.interface) == old.uuid
+        up = old.owned and current and (replace or not u.enabled)
         radio = channel(old.interface) if up else None
         require(not up or radio, "Cannot preserve the current Wi-Fi channel.")
         context = profiles.change(old.uuid, content) if replace else nullcontext()
@@ -110,7 +109,7 @@ def edit(name, *, dry_run=False, remove=False, rotate=False, **values):
                         old,
                         remove or not u.enabled or u.interface != old.interface,
                     )
-                if (remove or not u.enabled or up) and running():
+                if current and (remove or not u.enabled or up) and running():
                     route = routing.owned(routing.routes())
                     if route and route.get("dev") == old.interface:
                         routing.set_route(None)
