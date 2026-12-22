@@ -37,7 +37,7 @@ Maintenance targets the bootstrapped CLI. Use `--dry-run` to preview. Updates tr
 | Invocation | Effect |
 | --- | --- |
 | `nexus router status [--json]` | Show version, systemd status, boot state, links, route lookup and the last daemon snapshot. |
-| `nexus router watch [-n SECONDS] [--once or --count N]` | Follow the current IPv4 path, interface traffic, router health and Wi-Fi clients. Runs without sudo. See [dashboard controls](networking.md#live-dashboard). |
+| `nexus router watch [-n SECONDS] [--once or --count N]` | Follow CPU and memory use, the current IPv4 path, interface traffic, router health and Wi-Fi clients. Runs without sudo. See [dashboard controls](networking.md#live-dashboard). |
 | `nexus router doctor` | Report dependencies, radio devices and advertised combinations. Missing tools yield exit 1. |
 | `nexus router setup [--dry-run]` | Check prerequisites and provision the router. Confirm with `INSTALL` for real changes. |
 | `nexus router start [--dry-run]` | Start the installed service. |

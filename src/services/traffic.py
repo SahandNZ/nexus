@@ -10,6 +10,7 @@ from ..core.config import interface
 from ..network.access_point import stations
 from ..network.lan import neighbors
 from ..system import routes, run
+from . import resources
 from .status import status
 
 
@@ -45,6 +46,8 @@ class Quality(NamedTuple):
 
 class Traffic:
     def __init__(self):
+        # Prime the first interval while the network snapshot is collected.
+        self.cpu = resources.cpu_ticks()
         self.previous: dict[str, tuple[int, int, int]] = {}
         self.when = 0.0
         self.egress = None
@@ -132,9 +135,20 @@ class Traffic:
         report = status()
         defaults = routes()
         current = counters()
+        ticks = resources.cpu_ticks()
+        report["cpu"] = {
+            name: resources.utilization(self.cpu.get(name), value)
+            for name, value in ticks.items()
+        }
+        self.cpu = ticks
+        report["memory"] = resources.memory()
         now = time.monotonic()
         traffic = []
         links = {link["device"]: link for link in report["links"]}
+        ap = (report.get("ap") or {}).get("interface")
+        if ap and current.get(ap, ())[:1] != self.previous.get(ap, ())[:1]:
+            # A recreated AP can reuse both the interface name and station MACs.
+            self.previous_clients.clear()
         report["clients"] = self.sample_clients(report, links, now - self.when)
         active = re.search(r"\bdev\s+(\S+)", report["path"])
         report["egress"] = active[1] if active else None

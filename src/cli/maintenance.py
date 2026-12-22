@@ -1,11 +1,10 @@
 """System commands shared with the menu."""
 
 import platform
-import time
 
 from .. import __version__
 from ..services.maintenance import manage
-from ..services.status import snapshot
+from ..services.status import snapshot, stale
 from ..system import UNIT
 from ..vpn import client, network, service
 from .commands import doctor, version
@@ -46,7 +45,7 @@ def overview():
         health = (s.get("uplinks") or {}).get(active, {}).get("healthy")
         report.update(
             internet={True: "online", False: "offline"}.get(health, "unknown")
-            if 0 <= time.time() - (s.get("timestamp") or 0) < 90
+            if s.get("timestamp") and not stale(s)
             else "unknown",
             router=network.read("systemctl", "is-active", UNIT.name)
             or "inactive or unavailable",

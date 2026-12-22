@@ -128,6 +128,7 @@ class Monitor:
             "vpn_subnet_router": c.vpn.subnet_router,
             "target": c.monitoring.targets[0],
             "timestamp": int(time.time()),
+            "monitoring_interval": c.monitoring.interval,
             "mode": c.routing.mode,
             "manual": c.routing.manual or None,
             "strict": c.routing.strict,

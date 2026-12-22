@@ -15,7 +15,7 @@ Run `nexus` in a terminal. Use ↑ and ↓ to navigate, Enter to select, Esc to 
 | I want to… | Start here | What it controls |
 | --- | --- | --- |
 | Check the whole router | `nexus router status` | Service, boot state, selected path, Wi-Fi and recent measurements |
-| Monitor live traffic | [`nexus router watch`](docs/networking.md#live-dashboard) | Current route, transfer rates, WAN quality and Wi-Fi clients |
+| Monitor live traffic | [`nexus router watch`](docs/networking.md#live-dashboard) | CPU, RAM, current route, transfer rates, WAN quality and Wi-Fi clients |
 | Choose an internet connection | [`nexus router wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
 | Inspect the private network | [`nexus router lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
 | Manage the wireless network clients join | [`nexus router ap`](docs/networking.md#wi-fi) | Access point, connected stations and password |
@@ -83,11 +83,11 @@ Router setup enables `nexus-router.service` at boot. See [installation options](
 
 ### Watch the network
 
-Run `nexus router watch -n 1` to refresh the dashboard every second without sudo.
+Run `nexus router watch -n 1` to refresh the dashboard every second without sudo. The **SYSTEM** panel above **ROUTER** shows CPU usage and used/total RAM. Press **d** to see individual logical CPUs.
 
 ![Nexus watch showing the home route, live transfer rates, WAN health graphs and three Wi-Fi clients](docs/watch.svg)
 
-In this simulated example, the star marks `home` as the active path. Its RTT is 18 ms with no packet loss. The mobile backup still answers probes, but its recent samples show 8% loss. Press **g** to compare both connections over time, including jitter and signal strength.
+In this simulated 0.4.0 example, the star marks `home` as the active path. Its RTT is 18 ms with no packet loss. The mobile backup still answers probes, but its recent samples show 8% loss. Press **g** to compare both connections over time, including jitter and signal strength.
 
 The **CLIENTS** table at the bottom lists one row per connected device. Use **↑ / ↓** to scroll or press **c** to focus on clients. Press **d** for routing details, **p** to pause, **r** to refresh or **q** to quit. Host routes and counters work before router setup. See [dashboard controls and chart scales](docs/networking.md#live-dashboard).
 

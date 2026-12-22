@@ -2,6 +2,13 @@
 
 ## 0.6.0 (unreleased)
 
+- Show CPU and RAM above the router in the live monitor. Details include per-CPU meters.
+- Use the health sampling interval when identifying stale data and keep gateway probes separate from internet health.
+- Preserve the active route when editing an inactive profile on a shared WAN adapter.
+- Roll back verified VPN route changes if saving ownership fails and the provider state still matches.
+- Preserve the VPN JSON flag across nested commands and validate WSL options in previews.
+- Handle installer previews on Bash versions that reject empty arrays under nounset.
+
 - Add an interactive host-aware menu and Router, VPN and System command groups.
 - Move LAN, WAN, AP and router configuration under `nexus router`. Keep earlier commands as hidden aliases.
 - Add standalone CLI backup, update, restore and removal.

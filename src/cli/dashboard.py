@@ -6,6 +6,7 @@ import sys
 import time
 import unicodedata
 
+from ..services.status import stale
 from ..services.traffic import Traffic
 
 
@@ -118,9 +119,38 @@ class Frame:
         return self.rows
 
 
-def stale(report):
-    checked = report.get("last_check")
-    return bool(checked and time.time() - checked > 90)
+def meter(label, percent, width):
+    value = f"{percent:.1f}%" if percent is not None else "—"
+    length = width - len(label) - 10
+    if length < 4:
+        return split_line(label, value, width)
+    filled = round(length * percent / 100) if percent is not None else 0
+    bar = "█" * filled + ("░" if percent is not None else " ") * (length - filled)
+    return f"{label} ▕{bar}▏ {value:>6}"
+
+
+def system_panel(frame, report, details):
+    cpu = report.get("cpu", {})
+    cores = [(name[3:], value) for name, value in cpu.items() if name != "cpu"]
+    memory = report.get("memory")
+    frame.section("SYSTEM")
+    cpu_info = (
+        f"{len(cores)} logical CPU" + ("s" if len(cores) != 1 else "") if cores else ""
+    )
+    ram_info = f"{size(memory[0])} / {size(memory[1])}" if memory else ""
+    space = max(len(cpu_info), len(ram_info)) + 3 if frame.width >= 48 else 0
+    width = frame.width - space
+    frame.line(meter("CPU", cpu.get("cpu"), width), "ok", cpu_info if space else "")
+    used = 100 * memory[0] / memory[1] if memory else None
+    frame.line(meter("RAM", used, width), "rx", ram_info if space else "")
+    if details and cores and frame.width >= 22:
+        columns = min(len(cores), 4, max(1, frame.width // 26))
+        cell = (frame.width + 3) // columns - 3
+        for start in range(0, len(cores), columns):
+            group = cores[start : start + columns]
+            frame.line(
+                "   ".join(meter(f"{i:>2}", v, cell) for i, v in group), "strong"
+            )
 
 
 def overview(frame, report, details):
@@ -139,7 +169,7 @@ def overview(frame, report, details):
     if stale(report):
         frame.note(
             "STALE  ",
-            "WAN measurements are old. Check nexus-router.service logs.",
+            "Check the system clock and nexus-router.service logs.",
             "warn",
         )
     path = report["path"].split()
@@ -206,9 +236,11 @@ def graphs(frame, report):
         current = values[-1] if values else None
         graph(name + "  " + size(current), values, style, peak, "peak  " + size(peak))
     scale = latency_scale(report, width)
+    outdated = stale(report)
     for name, u in report["uplinks"].items():
         frame.section(
-            "WAN  /  " + name, u["interface"] + "  ·  " + link_label(u).upper()
+            "WAN  /  " + name,
+            u["interface"] + "  ·  " + ("STALE" if outdated else link_label(u).upper()),
         )
         samples = report.get("quality", {}).get(name, [])
         latency = u.get("latency_ms")
@@ -259,10 +291,11 @@ def wan(frame, report, details):
     frame.section("WAN", "Internet paths")
     width = (frame.width - 19) // 2
     scale = latency_scale(report, max(1, width))
+    outdated = stale(report)
     for name, u in links.items():
         dev = u["interface"]
         selected = u["connected"] and dev == report["egress"]
-        label = "stale" if stale(report) else link_label(u)
+        label = "stale" if outdated else link_label(u)
         style = {
             "stale": "warn",
             "healthy": "ok",
@@ -504,6 +537,7 @@ def dashboard(report, width, details=True, charts=False, clients=False):
     if charts and frame.width >= 30:
         graphs(frame, report)
         return frame.finish()
+    system_panel(frame, report, details)
     overview(frame, report, details)
     interfaces(frame, report)
     wan(frame, report, details)

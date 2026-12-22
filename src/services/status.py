@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import time
 
 from .. import __version__
 from ..core import state
@@ -13,14 +14,40 @@ from ..system import HEALTH, UNIT, maybe
 def snapshot():
     try:
         data = json.loads(HEALTH.read_text())
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, PermissionError, ValueError):
+    except (OSError, ValueError):
         return {}
+    if not isinstance(data, dict):
+        return {}
+    # A damaged or incompatible cache must not break the live monitor or SSH guard.
+    if (
+        type(data.get("timestamp", 0)) is not int
+        or type(data.get("monitoring_interval", 0)) is not int
+    ):
+        return {}
+    if not isinstance(data.get("ap", {}), dict):
+        return {}
+    links = data.get("uplinks", {})
+    if not isinstance(links, dict) or not all(
+        isinstance(link, dict) and isinstance(link.get("interface"), str)
+        for link in links.values()
+    ):
+        return {}
+    return data
 
 
-def uplinks(c=None):
+def stale(report):
+    """Allow two monitoring rounds for slow configurations and old snapshots."""
+    checked = report.get("last_check", report.get("timestamp"))
+    interval = report.get("monitoring_interval") or 0
+    return checked is not None and not 0 <= time.time() - checked <= max(
+        90, 2 * interval
+    )
+
+
+def uplinks(c=None, sample=None):
     c = c or state.read().config
-    cached = snapshot().get("uplinks", {})
+    sample = snapshot() if sample is None else sample
+    cached = {} if stale(sample) else sample.get("uplinks", {})
     keys = ("latency_ms", "variation_ms", "loss", "score", "healthy", "gateway_ms")
     health = {
         n: {k: item.get(k) for k in keys}
@@ -42,7 +69,7 @@ def uplink_status():
         "decision": s.get("decision"),
         "last_failover": s.get("last_failover"),
         "error": s.get("error"),
-        "uplinks": uplinks(c),
+        "uplinks": uplinks(c, s),
     }
 
 
@@ -61,6 +88,7 @@ def status():
         "active": s.get("active"),
         "ap": s.get("ap", {}),
         "last_check": s.get("timestamp"),
+        "monitoring_interval": s.get("monitoring_interval"),
         "last_failover": s.get("last_failover"),
         "decision": s.get("decision"),
         "error": s.get("error"),

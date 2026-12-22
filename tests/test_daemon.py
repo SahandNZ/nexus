@@ -135,6 +135,9 @@ class DaemonTests(Isolated):
         with self.assertRaises(KeyboardInterrupt):
             router.monitor()
         self.assertEqual(status.snapshot()["active"], "home")
+        self.assertEqual(
+            status.snapshot()["monitoring_interval"], self.c.monitoring.interval
+        )
         switching.switch("mobile")
         disconnect = self.mock("nexus.router.disconnect")
         router.stop()
@@ -142,6 +145,17 @@ class DaemonTests(Isolated):
         self.assertEqual(
             [call.args[1].uuid for call in disconnect.call_args_list], [uid(2), uid(3)]
         )
+
+    def test_invalid_snapshot_is_ignored(self):
+        for bad in (
+            {"ap": None},
+            {"uplinks": []},
+            {"uplinks": {"home": None}},
+            {"timestamp": "yesterday"},
+            {"monitoring_interval": "5"},
+        ):
+            status.HEALTH.write_text(json.dumps(bad))
+            self.assertEqual(status.snapshot(), {})
 
     def test_public_example(self):
         path = Path(__file__).resolve().parents[1] / "docs/config.example.json"

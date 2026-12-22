@@ -3,6 +3,8 @@
 import json
 from datetime import datetime, timezone
 
+from ..services.status import stale
+
 
 def emit(value, as_json, indent=0):
     if as_json:
@@ -37,6 +39,7 @@ def emit(value, as_json, indent=0):
 def status_text(report):
     ap = report["ap"]
     checked = report["last_check"]
+    outdated = stale(report)
     mode = report["mode"] or "unknown"
     if mode == "manual":
         mode += f" ({report['manual']}, {'strict' if report['strict'] else 'fallback enabled'})"
@@ -54,7 +57,9 @@ def status_text(report):
         flags = [s for s in ("active", "available", "connected", "metered") if u.get(s)]
         if not u.get("enabled"):
             flags.append("disabled")
-        if u.get("healthy") is not None:
+        if outdated:
+            flags.append("STALE")
+        elif u.get("healthy") is not None:
             flags.append("healthy" if u["healthy"] else "unhealthy")
         print(f"  {name} ({u['interface']})   {', '.join(flags) or 'saved'}")
         if u.get("connected"):

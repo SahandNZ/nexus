@@ -10,12 +10,15 @@ from support import Isolated
 
 from nexus import cli
 from nexus.cli.dashboard import cells, clip, dashboard, interactive, spark, viewport
+from nexus.services.resources import Ticks
 from nexus.services.traffic import Traffic, counters, rates
 
 
 class WatchTests(Isolated):
     def setUp(self):
         super().setUp()
+        self.mock("nexus.services.resources.cpu_ticks", return_value={})
+        self.mock("nexus.services.resources.memory", return_value=None)
         self.data = dict(
             version="test",
             service="inactive",
@@ -165,6 +168,7 @@ class WatchTests(Isolated):
         self.assertEqual(text.count("selection suspended"), 1)
 
     def test_health_charts_share_scale_and_skip_duplicate_checks(self):
+        self.mock("time.time", return_value=3)
         source = self.source()
         link = dict(
             interface="wlan0",
@@ -325,6 +329,26 @@ Station 02:00:00:0a:ab:04 (on nxap0)
         self.assertIn("Clients 1", str(dashboard(report, 79)))
         self.assertIn("unavailable", str(dashboard(report, 79, clients=True)))
 
+    def test_replaced_ap_does_not_reuse_client_counters(self):
+        self.data["ap"] = dict(
+            interface="nxap0", connected=True, gateway="10.42.0.1/24"
+        )
+        self.data["links"].append(dict(device="nxap0", ipv4="10.42.0.1/24"))
+        self.mock(
+            "nexus.services.traffic.counters",
+            side_effect=[{"nxap0": (7, 0, 0)}, {"nxap0": (8, 100, 200)}],
+        )
+        self.mock("nexus.services.traffic.neighbors", return_value=[])
+        self.mock(
+            "nexus.services.traffic.stations",
+            side_effect=[
+                [{"mac": "02:00:00:00:00:01", "tx bytes": n}] for n in (1, 200)
+            ],
+        )
+        source = Traffic()
+        source.read()
+        self.assertIsNone(source.read()["clients"][0]["down"])
+
     def test_details_and_resize_do_not_collect_more_samples(self):
         source = Mock()
         source.read.return_value = self.source().read()
@@ -417,3 +441,40 @@ Station 02:00:00:0a:ab:04 (on nxap0)
                 for c in screen.addstr.call_args_list
             )
         )
+
+    def test_stale_accounts_for_long_intervals_and_clock_changes(self):
+        report = self.source().read()
+        report.update(last_check=1000, monitoring_interval=300)
+        for now, expected in ((1200, False), (1601, True), (950, True)):
+            with self.subTest(now=now), patch("time.time", return_value=now):
+                self.assertEqual("STALE" in str(dashboard(report, 120)), expected)
+
+    def test_system_panel_uses_intervals_and_scales_to_terminal(self):
+        with (
+            patch(
+                "nexus.services.resources.cpu_ticks",
+                side_effect=[
+                    {"cpu": Ticks(5, 20), "cpu0": Ticks(5, 20)},
+                    {"cpu": Ticks(15, 50), "cpu0": Ticks(15, 50)},
+                    {"cpu": Ticks(18, 57), "cpu0": Ticks(18, 57), "cpu2": Ticks(1, 1)},
+                ],
+            ),
+            patch("nexus.services.resources.memory", return_value=(3 << 30, 8 << 30)),
+        ):
+            source = self.source()
+            first = source.read()
+            report = source.read()
+        self.assertEqual(first["cpu"]["cpu"], 25)
+        self.assertEqual(report["cpu"], {"cpu": 30, "cpu0": 30, "cpu2": None})
+        for width in (18, 35, 50, 79, 120, 150, 268):
+            for details in (False, True):
+                rows = dashboard(report, width, details)
+                self.assertTrue(all(cells(line) == width for _, line in rows))
+                self.assertIn("SYSTEM", rows[0][1])
+                self.assertIn("30.0%", rows[1][1])
+                self.assertIn("37.5%", rows[2][1])
+                if width >= 79:
+                    self.assertIn("3.0 GiB / 8.0 GiB", rows[2][1])
+                    self.assertIn("ROUTER", rows[4 if details else 3][1])
+        self.assertNotIn("SYSTEM", str(dashboard(report, 120, clients=True)))
+        self.assertNotIn("SYSTEM", str(dashboard(report, 120, charts=True)))
