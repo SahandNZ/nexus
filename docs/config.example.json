@@ -1,4 +1,13 @@
 {
+  "vpn": {
+    "provider": "tailscale",
+    "enabled": false,
+    "subnet_router": false,
+    "advertise_lan": true,
+    "accept_routes": false,
+    "accept_dns": false,
+    "exit_node": false
+  },
   "ap": {
     "uuid": "00000000-0000-0000-0000-000000000003",
     "ssid": "Example AP",

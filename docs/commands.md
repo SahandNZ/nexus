@@ -10,6 +10,7 @@ Use `nexus --help` for the top level, `nexus wan --help` for a group, and `nexus
 | [WAN](#wan) | Saved internet profiles, tests and route selection |
 | [LAN](#lan) | Gateway, subnet, IPv4 neighbors and DHCP |
 | [Wi-Fi](#wi-fi) | Private wireless access point and associated stations |
+| [VPN](#vpn) | Optional remote access |
 | [Config](#config) | Persistent settings and validation |
 
 The system CLI requests sudo when required. Run disruptive operations from a local console. A preview validates the checks available before the change. Successful association, authentication and forwarding still require live verification.
@@ -134,3 +135,25 @@ JSON output goes to stdout without progress text or ANSI formatting. Check the e
 | 130 | Interrupted at the terminal |
 
 `nexus logs` forwards the journal reader's exit code. Keep reports private because they may contain identifying network metadata.
+
+## VPN
+
+See the [operator guide](vpn.md). `nexus vpn` defaults to status. Mutations accept `--dry-run` for an action preview only. Use `--verbose` after a command for diagnostics.
+
+| Command | Effect |
+| --- | --- |
+| `nexus vpn status [--json]` | Read live state and saved intent |
+| `nexus vpn install` | Install the signed client and start its daemon |
+| `nexus vpn setup` | Interactive login and optional LAN sharing |
+| `nexus vpn up` | Connect or request authentication |
+| `nexus vpn down [--yes]` | Disconnect while keeping credentials. Only bypass the warning prompt from a safe console |
+| `nexus vpn ip [--4 or --6] [--json]` | Print one address per line or a JSON object |
+| `nexus vpn peers [--online or --offline] [--json]` | List visible peers without probing |
+| `nexus vpn ping PEER` | Test a hostname or IP with bounded Tailscale probes |
+| `nexus vpn routes [--json]` | Inspect advertisements and overlaps |
+| `nexus vpn routes enable` | Add the active AP subnet |
+| `nexus vpn routes disable` | Withdraw only Nexus-owned advertisements |
+| `nexus vpn doctor [--json]` | Run read-only checks and network probes |
+| `nexus vpn logs [-f] [--lines N]` | Read the last 50 journal lines by default, optionally follow |
+| `nexus vpn logout` | Confirm LOGOUT to withdraw the managed route and forget the current login |
+| `nexus vpn uninstall [--purge]` | Confirm REMOVE, then PURGE if erasing local state |

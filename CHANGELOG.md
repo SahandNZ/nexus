@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Add optional Tailscale setup, peer inspection, redacted logs and VPN diagnostics.
+- Manage the configured AP subnet independently of VPN connection state. Preserve externally configured routes and installations.
+- Include configured VPN health in status and doctor without coupling VPN availability to WAN failover.
+
 ## 0.4.0
 
 - Redesign `nexus watch` with live traffic charts, WAN health history and a scrollable Wi-Fi client table. Press `g` for expanded charts, `c` for clients or `d` for routing details.

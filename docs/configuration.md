@@ -53,3 +53,7 @@ CLI groups describe user tasks. The version 2 file still uses the existing profi
 Changing the LAN gateway or private SSID can restart the AP. Plan those changes from a local console. The shared profile provides DHCP and DNS forwarding. The CLI currently exposes their configuration and observed leases without changing independent DHCP pools or DNS upstreams.
 
 Keep configuration exports private. They exclude key material but include network names and UUIDs.
+
+## Optional VPN
+
+See the [VPN settings and ownership rules](vpn.md#settings). Use `nexus config get vpn` to inspect intent and `nexus vpn status` for live observations. Disable owned advertisements before changing the LAN.

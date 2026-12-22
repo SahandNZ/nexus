@@ -2,7 +2,7 @@
 
 Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep a phone hotspot as backup, and reach local services even when the internet goes down. Manage it all from the `nexus` command line.
 
-**Experimental 0.4.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
+**Experimental 0.5.0** · Linux · NetworkManager · systemd · Python 3.10+ · No third-party Python runtime dependencies
 
 [Quick start](#quick-start) · [Operator guide](docs/README.md) · [CLI reference](docs/commands.md) · [Migration](docs/migration.md) · [Troubleshooting](docs/troubleshooting.md)
 
@@ -15,6 +15,7 @@ Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep 
 | Choose an internet connection | [`nexus wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
 | Inspect the private network | [`nexus lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
 | Manage the wireless network clients join | [`nexus ap`](docs/networking.md#wi-fi) | Access point, connected stations and password |
+| Reach home remotely | [`nexus vpn`](docs/vpn.md) | Optional Tailscale peers and LAN routing |
 | Tune the router | [`nexus config`](docs/configuration.md) | Persistent settings and validation |
 
 A phone hotspot that **supplies internet** belongs to `wan`. The private network that **your devices join** belongs to `ap`. Use `lan` to see what happens after a device joins.
@@ -142,6 +143,10 @@ nexus config validate
 ```
 
 For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan status --json` or `nexus ap clients --json`. See the [command reference](docs/commands.md) for all options and exit codes.
+
+## Private remote access
+
+From a 0.5.0 checkout, build the CLI with `sudo python3 -I bootstrap.py --install` on Linux. The curl installer remains pinned to the earlier verified archive until release. Existing router installations keep VPN disabled. Run `nexus vpn setup` on the router after reviewing the [VPN guide](docs/vpn.md). You can use ordinary OpenSSH between peers without sharing the LAN.
 
 ## How failover works
 

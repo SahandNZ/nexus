@@ -6,6 +6,7 @@
 
 | Situation | Guide |
 | --- | --- |
+| Remote access and WSL2 | [Optional VPN](vpn.md) |
 | First installation on a Linux host | [Requirements, setup and removal](installation.md) |
 | Existing Nexus service or scripts | [Command changes, upgrades and rollback](migration.md) |
 | A working router to manage | [WAN, LAN and Wi-Fi walkthrough](networking.md) |

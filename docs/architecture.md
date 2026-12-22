@@ -44,6 +44,10 @@ setup.py                  package discovery and source mapping
 pyproject.toml            wheel metadata and console entry point
 ```
 
+## Optional VPN
+
+The [VPN guide](vpn.md) describes the client and subnet router. `src/vpn/service.py` coordinates desired state and ownership. The registry selects the Tailscale adapter. Network checks observe the active AP and kernel routes. Only two intent flags enter the public router snapshot. The monitor never launches VPN tools.
+
 ## Health and policy
 
 Each cycle reads fresh validated settings while holding an advisory lock on the installation directory. Atomic replacements keep readers from seeing partial JSON. Profile and settings edits verify their snapshot under the lock after any password prompts. Privileged CLI operations also serialize on the installed executable so service cleanup can acquire the state lock independently. The service reconciles missing interfaces on a slower discovery interval. A slow driver operation or manual switch can delay one or more rounds.
