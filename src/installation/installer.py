@@ -266,6 +266,10 @@ def restore(st):
 
 def uninstall(dry_run):
     st = state.read()
+    require(
+        not (st.vpn_route or st.vpn_package),
+        "Run nexus vpn uninstall before removing Nexus ownership records.",
+    )
     if dry_run:
         print(
             "Would remove the AP, managed Wi-Fi profiles and service, then restore legacy services."

@@ -124,6 +124,8 @@ class Monitor:
                 "client_count": None,
             }
         return {
+            "vpn_enabled": c.vpn.enabled,
+            "vpn_subnet_router": c.vpn.subnet_router,
             "target": c.monitoring.targets[0],
             "timestamp": int(time.time()),
             "mode": c.routing.mode,

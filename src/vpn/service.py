@@ -1,0 +1,316 @@
+"""VPN orchestration is deliberately outside the failover loop."""
+
+from dataclasses import asdict
+
+from ..core import state
+from ..core.config import require
+from ..services.status import snapshot
+from . import PROVIDERS, network
+
+
+def provider():
+    return PROVIDERS["tailscale"]
+
+
+def context():
+    try:
+        c = state.read().config
+        return asdict(c.ap), asdict(c.vpn)
+    except (RuntimeError, OSError):
+        public = snapshot()
+        return public.get("ap") or {}, dict(
+            enabled=public.get("vpn_enabled"),
+            subnet_router=public.get("vpn_subnet_router"),
+        )
+
+
+def info():
+    p = provider()
+    installed = p.installed()
+    data = p.status() if installed else {}
+    prefs = p.prefs() if installed else {}
+    me = data.get("Self") or {}
+    backend = data.get("BackendState")
+    auth = {
+        "Running": "Authenticated",
+        "NeedsLogin": "Logged out",
+        "NeedsMachineAuth": "Approval pending",
+        "Starting": "Starting",
+    }.get(backend or "")
+    if backend == "Stopped" and me.get("ID"):
+        auth = "Authenticated"
+    peers = p.peers(data) if "Peer" in data else None
+    ap, desired = context()
+    try:
+        subnet = str(network.lan(ap))
+    except (KeyError, ValueError, RuntimeError):
+        subnet = None
+    routes = p.advertisements(prefs)
+    primary = me.get("PrimaryRoutes")
+    version = data.get("Version")
+    if installed and not version:
+        raw = p.probe("tailscale", "version")
+        version = raw.splitlines()[0] if raw else None
+    return dict(
+        provider=p.NAME,
+        installed=installed,
+        version=version,
+        daemon=p.daemon() if installed else None,
+        authentication=auth,
+        connection=backend,
+        hostname=me.get("HostName"),
+        tailnet=(data.get("CurrentTailnet") or {}).get("Name"),
+        ipv4=None,
+        ipv6=None,
+        magic_dns=me.get("DNSName"),
+        online_peers=sum(row["online"] is True for row in peers)
+        if peers is not None
+        else None,
+        total_peers=len(peers) if peers is not None else None,
+        lan=subnet,
+        advertised_routes=routes,
+        subnet_router=subnet in routes if routes is not None and subnet else None,
+        active_routes=primary,
+        approval="Active" if subnet and subnet in (primary or []) else None,
+        accept_routes=prefs.get("accept-routes"),
+        accept_dns=prefs.get("accept-dns"),
+        exit_node=prefs.get("exit-node") if prefs.get("exit-node") != "" else False,
+        advertise_exit_node=prefs.get("advertise-exit-node"),
+        active_wan=network.wan(),
+        health=data.get("Health"),
+        desired=desired,
+    ) | p.addresses(data)
+
+
+def route_report():
+    report = info()
+    keys = (
+        "lan",
+        "advertised_routes",
+        "subnet_router",
+        "active_routes",
+        "approval",
+        "accept_routes",
+        "desired",
+    )
+    return {key: report[key] for key in keys} | {
+        "conflicts": network.conflicts(context()[0]) if report["lan"] else None
+    }
+
+
+def routes(enable):
+    p = provider()
+    # Collect slow network observations without blocking router health checks.
+    snapshot_state = state.read()
+    route = network.guard(snapshot_state.config) if enable else None
+    with state.locked(snapshot_state) as st:
+        c = st.config
+        if not enable and not st.vpn_route:
+            c.vpn.subnet_router = False
+            state.save(st)
+            return
+        data = p.status()
+        node = (data.get("Self") or {}).get("ID")
+        require(
+            node and (not st.vpn_node or node == st.vpn_node),
+            "Check active Tailscale identity before editing routes.",
+        )
+        before = p.advertisements(p.prefs())
+        require(
+            before is not None,
+            "Cannot read advertisements. Upgrade Tailscale or check permissions.",
+        )
+        if enable:
+            require(data.get("BackendState") == "Running", "Run nexus vpn up first.")
+            assert route is not None
+            require(
+                not st.vpn_route or route == st.vpn_route,
+                "Disable the previous route first.",
+            )
+            if route not in before:
+                p.change_routes(before, [*before, route])
+                st.vpn_route, st.vpn_node = route, node
+            print(
+                "Review access controls and approve",
+                route,
+                "in",
+                p.ADMIN,
+                "→ Edit route settings.",
+            )
+        else:
+            if st.vpn_route in before:
+                p.change_routes(before, [r for r in before if r != st.vpn_route])
+            st.vpn_route = st.vpn_node = ""
+        c.vpn.subnet_router = enable
+        state.save(st)
+
+
+def install():
+    p = provider()
+    st = state.read()
+    if not p.installed():
+        p.install()
+        with state.locked() as st:
+            st.vpn_package = True
+            state.save(st)
+    if st.vpn_package:
+        p.enable()
+    else:
+        p.start()
+
+
+def connection(action):
+    state.read()
+    p = provider()
+    require(p.installed(), "Run nexus vpn install first.")
+    if action == "up":
+        p.connect()
+    else:
+        if action == "logout":
+            routes(False)
+        p.disconnect(action == "logout")
+    with state.locked() as st:
+        st.config.vpn.enabled = action == "up"
+        state.save(st)
+
+
+def uninstall(purge):
+    p = provider()
+    st = state.read()
+    require(not purge or st.vpn_package, "Cannot purge an external installation.")
+    routes(False)
+    if st.vpn_package:
+        p.remove(purge)
+    else:
+        print("External installation and login retained.")
+    with state.locked() as st:
+        st.vpn_package = False
+        st.config.vpn = type(st.config.vpn)()
+        state.save(st)
+
+
+def doctor():
+    p = provider()
+    r = info()
+    checks = []
+
+    def check(name, value, hint, warning=False):
+        level = (
+            "UNKNOWN"
+            if value is None
+            else "PASS"
+            if value
+            else "WARN"
+            if warning
+            else "FAIL"
+        )
+        checks.append(
+            dict(level=level, check=name, hint="" if level == "PASS" else hint)
+        )
+
+    check("Installed", r["installed"], "Run nexus vpn install.")
+    check("Daemon", r["daemon"] == "active", "Check systemctl status tailscaled.")
+    check(
+        "Authentication",
+        r["authentication"] == "Authenticated" if r["authentication"] else None,
+        "Run nexus vpn up and review device approval.",
+    )
+    check(
+        "Connected", r["connection"] == "Running", "Run nexus vpn up or inspect logs."
+    )
+    interfaces = network.rows("link", "show")
+    names = [i.get("ifname", "") for i in interfaces or []]
+    check(
+        "VPN interface",
+        p.INTERFACE in names if interfaces else None,
+        "Check TUN and tailscaled.",
+    )
+    check("Address", bool(r["ipv4"] or r["ipv6"]), "Check login and IP allocation.")
+    check(
+        "Internet",
+        network.read("ping", "-c", "1", "-W", "3", "1.1.1.1") is not None,
+        "Check WAN or blocked ICMP.",
+        True,
+    )
+    check(
+        "DNS",
+        network.read("getent", "hosts", "login.tailscale.com") is not None,
+        "Check the system resolver.",
+    )
+    net = p.netcheck() if r["installed"] else {}
+    check("UDP", net.get("UDP"), "Check outbound UDP. DERP may be needed.", True)
+    check(
+        "DERP",
+        bool(net.get("RegionLatency") or net.get("PreferredDERP")) if net else None,
+        "Check outbound HTTPS and tailscale netcheck.",
+        True,
+    )
+    check(
+        "NAT mapping stable",
+        not net["MappingVariesByDestIP"]
+        if isinstance(net.get("MappingVariesByDestIP"), bool)
+        else None,
+        "Run tailscale netcheck. Direct paths may be limited.",
+        True,
+    )
+    check(
+        "IPv4 forwarding",
+        network.forwarding(),
+        "Check NetworkManager shared mode.",
+        True,
+    )
+    check("LAN", bool(r["lan"]), "Verify nexus lan gateway.", True)
+    overlaps = network.conflicts(context()[0]) if r["lan"] else None
+    check(
+        "No conflicting routes",
+        not overlaps if overlaps is not None else None,
+        "Check nexus vpn routes and overlapping networks.",
+    )
+    check(
+        "Firewall",
+        network.firewall(),
+        "Inspect nftables and iptables FORWARD rules as root.",
+        True,
+    )
+    check(
+        "LAN advertisement matches intent",
+        r["subnet_router"] == r["desired"]["subnet_router"]
+        if r["subnet_router"] is not None and r["desired"]["subnet_router"] is not None
+        else None,
+        "Review nexus vpn routes.",
+        True,
+    )
+    if r["subnet_router"]:
+        check(
+            "Route approval",
+            True if r["approval"] else None,
+            "Verify route approval in Tailscale Admin.",
+            True,
+        )
+    active = r["active_wan"]
+    uplinks = snapshot().get("uplinks", {})
+    known = [v.get("interface") for v in uplinks.values()]
+    check(
+        "WAN and failover",
+        active in known if known else None,
+        "Check nexus wan status and link health.",
+        True,
+    )
+    check(
+        "Internet route through Nexus WAN",
+        False
+        if active == p.INTERFACE or r["exit_node"]
+        else active in known
+        if known and active and r["exit_node"] is False
+        else None,
+        "Inspect ip rule, route get and exit-node selection.",
+    )
+    check(
+        "No other tunnels detected",
+        not any(n.startswith(("tun", "wg", "vpn", "zt")) for n in names)
+        if interfaces
+        else None,
+        "Review other VPN policies.",
+        True,
+    )
+    return checks

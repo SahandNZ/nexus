@@ -26,6 +26,10 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
     c = updated.config
     if key:
         c.update(key, value)
+    if key in ("ap.enabled", "vpn.advertise_lan") and snapshot.vpn_route:
+        require(
+            c.ap.enabled and c.vpn.advertise_lan, "Run nexus vpn routes disable first."
+        )
     if restart:
         require(
             c.ap.enabled and running(), "Enable the AP and start the service first."
@@ -33,6 +37,7 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
     ap_change = rotate or restart or (key and key.startswith("ap."))
     replace = rotate or key in ("ap.ssid", "ap.gateway")
     if key == "ap.gateway":
+        updated.validate()
         check_subnet(c)
     if dry_run:
         return (
