@@ -3,8 +3,8 @@
 nexus_install() (
     set -euo pipefail
     umask 077
-    revision=cefa86da497cd351fcb4b3ed345199a30cf6681d
-    sha256=b5094abf9962752406c6aa58263a6781fe67c3bef712207491d1070b5eb4d95b
+    revision=bafa4267be60f69272a92f26c12ba595cafda2bb
+    sha256=b60f930549c0de71f689ffb05a988874be77cfc64a2a15e122c5d2659ed71f9e
     mode=install
     usage='Usage: bash install.sh [--dry-run]
 Install /usr/local/bin/nexus on Linux. No network settings are changed.
