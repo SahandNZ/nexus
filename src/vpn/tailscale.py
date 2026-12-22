@@ -177,7 +177,15 @@ def change_routes(before, after):
 def ping(peer):
     require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.:_-]{0,252}", peer), "Invalid peer.")
     try:
-        return run("tailscale", "ping", "--c=3", "--timeout=3s", peer, timeout=14)
+        return run(
+            "tailscale",
+            "ping",
+            "--until-direct=false",
+            "--c=3",
+            "--timeout=3s",
+            peer,
+            timeout=14,
+        )
     except RuntimeError as exc:
         raise RuntimeError(
             "Unreachable. Check peer name, ACLs and online state. " + str(exc)

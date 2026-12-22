@@ -32,6 +32,8 @@ def read():
 def save(**changes):
     FILE.parent.mkdir(mode=0o755, exist_ok=True)
     trusted(FILE.parent, directory=True)
+    # The CLI uses umask 077. Allow traversal to the two non-secret flags.
+    FILE.parent.chmod(0o711)
     write(FILE, json.dumps(read() | changes) + "\n", 0o644)
 
 

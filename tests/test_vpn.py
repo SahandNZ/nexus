@@ -357,3 +357,16 @@ class VPNTests(Isolated):
         self.run_cmd.side_effect = change
         vpn.connection("up", "dell-wsl")
         self.run_cmd.assert_called_once_with("tailscale", "set", "--hostname=dell-wsl")
+
+    def test_private_wsl_state_still_shows_runtime(self):
+        self.wsl()
+        with patch.object(client, "read", side_effect=PermissionError()):
+            report = vpn.info()
+            self.assertIsNone(report["desired"]["enabled"])
+            self.assertEqual(report["connection"], "Running")
+
+    def test_relay_is_reachable(self):
+        self.run_cmd.side_effect = None
+        self.run_cmd.return_value = "pong via DERP(hel) in 98ms"
+        self.assertIn("DERP", ts.ping("dell-wsl"))
+        self.assertIn("--until-direct=false", self.run_cmd.call_args.args)

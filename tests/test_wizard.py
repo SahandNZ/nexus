@@ -78,7 +78,10 @@ class WizardTests(Isolated):
                 self.assertEqual(invoke.call_args_list, expected)
 
     def test_pipe_help(self):
-        with patch("sys.stdin.isatty", return_value=False):
+        with (
+            patch("sys.stdin.isatty", return_value=False),
+            patch("sys.stdout.isatty", return_value=False),
+        ):
             self.assertEqual(cli.main([]), 0)
             self.assertIn("usage: nexus", self.output.getvalue())
 

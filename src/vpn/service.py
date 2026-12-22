@@ -14,7 +14,12 @@ def provider():
 
 def context():
     if client.standalone():
-        return {}, dict(enabled=client.read()["enabled"], subnet_router=False)
+        try:
+            enabled = client.read()["enabled"]
+        except PermissionError:
+            # Early WSL installations used a root-only parent directory.
+            enabled = None
+        return {}, dict(enabled=enabled, subnet_router=False)
     try:
         c = state.read().config
         return asdict(c.ap), asdict(c.vpn)
