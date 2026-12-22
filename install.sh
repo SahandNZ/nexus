@@ -3,8 +3,8 @@
 nexus_install() (
     set -euo pipefail
     umask 077
-    revision=8029fba07ef24b56e5f6c5b840a0b26a4ca5a177
-    sha256=cb8360003def235f71fdf19724668154cfb43b9d23ee9eacb29d5230f62d05a2
+    revision=296a289fc8495eec8a07926cf26da08cc5d958e0
+    sha256=5b287bbf257b639e10f7dd3b96b6dacc5b6dcee9214b684c8706e6ce006d9c61
     mode=install
     usage='Usage: bash install.sh [--dry-run]
 Install /usr/local/bin/nexus on Linux. No network settings are changed.
@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(prefix="nexus-build-", dir="/tmp") as tmp:
     subprocess.run(build, check=True, stdout=subprocess.DEVNULL)
     cli = [*python, root / "dist/nexus"]
     version = subprocess.check_output([*cli, "--version"], text=True).strip()
-    for command in (["vpn", "setup"], ["watch"], ["ap", "password", "reset"], ["ap", "password", "show"]):
+    for command in (["vpn", "setup"], ["router", "setup"], ["router", "ap", "password", "show"], ["system", "status"]):
         subprocess.run([*cli, *command, "--help"], check=True, stdout=subprocess.DEVNULL)
     print(f"Verified Nexus {version}.", flush=True)
     if mode == "install":
@@ -90,8 +90,8 @@ with tempfile.TemporaryDirectory(prefix="nexus-build-", dir="/tmp") as tmp:
     if [[ $mode == preview ]]; then
         echo "Dry run complete. No system files installed."
     else
-        echo "CLI installed. Check your host with nexus doctor and nexus install --dry-run."
-        echo "When ready, run nexus install from the local console."
+        echo "CLI installed. Run nexus to open the menu or nexus system status for an overview."
+        echo "For first-time router setup, preview with nexus router setup --dry-run."
     fi
 )
 
