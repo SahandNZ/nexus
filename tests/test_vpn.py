@@ -1,0 +1,294 @@
+"""Only fixtures or mocked OS boundaries, including all package operations."""
+
+import io
+import subprocess
+from dataclasses import asdict
+from unittest.mock import patch
+
+from support import Isolated
+
+from nexus import cli
+from nexus.core import state
+from nexus.core.config import Config
+from nexus.vpn import network
+from nexus.vpn import service as vpn
+from nexus.vpn import tailscale as ts
+
+STATUS = {
+    "BackendState": "Running",
+    "Version": "1.106.6",
+    "Self": {"HostName": "router", "ID": "node1"},
+    "CurrentTailnet": {"Name": "test.invalid"},
+    "TailscaleIPs": ["100.64.0.5", "fd7a:115c:a1e0::5"],
+    "Peer": {
+        "one": {
+            "HostName": "a",
+            "Online": True,
+            "Active": True,
+            "CurAddr": "192.0.2.1:1234",
+            "Relay": "fra",
+        },
+        "two": {"HostName": "b", "Online": True, "Active": True, "Relay": "lhr"},
+        "three": {"HostName": "c", "Online": False, "Relay": "lhr"},
+    },
+}
+
+
+class VPNTests(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.mock("sys.stdout", new_callable=io.StringIO)
+        self.mock("nexus.vpn.network.read", return_value=None)
+        self.mock("nexus.vpn.tailscale.installed", return_value=True)
+        self.mock("nexus.vpn.tailscale.daemon", return_value="active")
+        self.data = dict(STATUS)
+        self.mock("nexus.vpn.tailscale.status", return_value=self.data)
+        self.prefs = {
+            "advertise-routes": "192.168.91.0/24",
+            "advertise-exit-node": False,
+            "exit-node": "",
+            "ssh": False,
+            "accept-dns": False,
+            "accept-routes": False,
+        }
+        self.mock("nexus.vpn.tailscale.prefs", return_value=self.prefs)
+        self.mock("nexus.vpn.tailscale.netcheck", return_value={})
+        self.mock("nexus.vpn.network.active", return_value=self.c.ap.uuid)
+        self.mock("nexus.vpn.network.forwarding", return_value=True)
+        self.mock("nexus.vpn.network.firewall", return_value=True)
+        self.table = []
+        self.mock(
+            "nexus.vpn.network.rows",
+            side_effect=lambda *args: [
+                {"addr_info": [{"local": "10.42.0.1", "prefixlen": 24}]}
+            ]
+            if "addr" in args
+            else self.table,
+        )
+
+        def run(*args, **kwargs):
+            if args[:2] == ("tailscale", "set"):
+                self.prefs["advertise-routes"] = args[-1].split("=")[1]
+
+        self.run_cmd = self.mock("nexus.vpn.tailscale.run", side_effect=run)
+
+    def test_migration(self):
+        old = asdict(self.c)
+        del old["vpn"]
+        self.assertFalse(Config.parse(old).vpn.enabled)
+        for key, value in (
+            ("enabled", 1),
+            ("exit_node", True),
+            ("provider", "custom"),
+            ("accept_dns", True),
+        ):
+            with self.assertRaises(RuntimeError):
+                Config.parse(old | {"vpn": {key: value}})
+
+    def test_missing(self):
+        ts.installed.return_value = False
+        self.assertFalse(vpn.info()["installed"])
+        with self.assertRaises(RuntimeError):
+            vpn.connection("up")
+        install = self.mock("nexus.vpn.tailscale.install")
+        vpn.install()
+        install.assert_called_once()
+        self.assertTrue(state.read().vpn_package)
+        self.run_cmd.assert_called_once_with(
+            "systemctl", "enable", "--now", "tailscaled"
+        )
+
+    def test_external(self):
+        vpn.install()
+        vpn.connection("up")
+        vpn.uninstall(False)
+        with self.assertRaises(RuntimeError):
+            vpn.uninstall(True)
+        self.run_cmd.assert_not_called()
+
+    def test_daemon(self):
+        ts.daemon.return_value = "inactive"
+        vpn.install()
+        self.run_cmd.assert_called_once_with("systemctl", "start", "tailscaled")
+
+    def test_states(self):
+        for backend, auth in (
+            ("Running", "Authenticated"),
+            ("Stopped", "Authenticated"),
+            ("NeedsLogin", "Logged out"),
+            ("NeedsMachineAuth", "Approval pending"),
+            ("Offline", None),
+        ):
+            self.data["BackendState"] = backend
+            self.assertEqual(vpn.info()["authentication"], auth)
+
+    def test_peer_paths(self):
+        self.assertEqual(
+            [p["path"] for p in ts.peers(self.data)], ["direct", "DERP lhr", None]
+        )
+        self.assertEqual(vpn.info()["online_peers"], 2)
+        self.assertEqual(cli.main(["vpn", "peers", "--offline", "--json"]), 0)
+        self.assertEqual(cli.main(["vpn", "ip", "--6"]), 0)
+        self.assertIsNone(vpn.info()["approval"])
+
+    def test_managed(self):
+        for enabled in (True, True, False, False):
+            vpn.routes(enabled)
+            self.assertEqual(bool(state.read().vpn_route), enabled)
+            self.assertFalse(state.read().config.vpn.enabled)
+            self.assertIn("192.168.91.0/24", self.prefs["advertise-routes"])
+        self.assertEqual(self.run_cmd.call_count, 2)
+        self.assertEqual(self.prefs["advertise-routes"], "192.168.91.0/24")
+
+    def test_existing_route(self):
+        self.prefs["advertise-routes"] = "10.42.0.0/24"
+        vpn.routes(True)
+        vpn.routes(False)
+        self.run_cmd.assert_not_called()
+
+    def test_switched_identity(self):
+        vpn.routes(True)
+        self.data["Self"] = {"ID": "other"}
+        with self.assertRaises(RuntimeError):
+            vpn.routes(False)
+
+    def test_conflicts(self):
+        for dev in ("wlan0", "eth0", "docker0", "tailscale0"):
+            self.table = [{"dst": "10.42.0.0/16", "dev": dev}]
+            with self.assertRaises(RuntimeError):
+                vpn.routes(True)
+        for gateway in ("10.24.34.99/24", "172.30.92.41/20", "10.101.67.29/24"):
+            self.c.ap.gateway = gateway
+            state.save(self.st)
+            with self.assertRaisesRegex(RuntimeError, "Live AP"):
+                vpn.routes(True)
+        self.run_cmd.assert_not_called()
+
+    def test_invalid_lan(self):
+        for ip in ("bad", "0.0.0.0/0", "::/0", "8.8.8.1/24"):
+            with self.assertRaises((ValueError, RuntimeError)):
+                network.lan({"gateway": ip})
+        with patch.object(vpn, "context", return_value=({}, {})):
+            self.assertIsNone(vpn.info()["lan"])
+
+    def test_forwarding_firewall(self):
+        for func in (network.forwarding, network.firewall):
+            func.return_value = False
+            with self.assertRaises(RuntimeError):
+                vpn.routes(True)
+            func.return_value = True
+        self.run_cmd.assert_not_called()
+
+    def test_outage_and_failover(self):
+        for dev in ("wlan0", "nxwan0"):
+            self.table = [{"dev": dev}]
+            self.assertEqual(vpn.info()["active_wan"], dev)
+        self.table = []
+        self.assertIn(
+            "Internet", [r["check"] for r in vpn.doctor() if r["level"] == "WARN"]
+        )
+        self.run_cmd.assert_not_called()
+
+    def test_timeout_permissions_and_malformed(self):
+        for failure in (PermissionError(), RuntimeError("timed out")):
+            self.run_cmd.side_effect = failure
+            self.assertIsNone(ts.probe("tailscale", "version"))
+        for raw in ("{", "null", "[]"):
+            self.assertEqual(ts.mapping(raw), {})
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("ip", 1)):
+            from nexus.system import run
+
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                run("ip")
+
+    def test_default_gateway(self):
+        self.data["BackendState"] = "Stopped"
+        for key in (
+            "exit-node",
+            "advertise-exit-node",
+            "ssh",
+            "accept-routes",
+            "accept-dns",
+        ):
+            with patch.dict(self.prefs, {key: True}), self.assertRaises(RuntimeError):
+                vpn.connection("up")
+        for route in ("::/0", "0.0.0.0/0"):
+            with self.assertRaises(RuntimeError):
+                ts.advertisements({"advertise-routes": route})
+        self.run_cmd.assert_not_called()
+
+    def test_dry_run_and_injection(self):
+        for args in (
+            ["routes", "enable"],
+            ["logout"],
+            ["up"],
+            ["uninstall", "--purge"],
+        ):
+            self.assertEqual(cli.main(["vpn", *args, "--dry-run"]), 0)
+        with self.assertRaises(RuntimeError):
+            ts.ping("--help")
+        self.run_cmd.assert_not_called()
+
+    def test_log_redaction(self):
+        for line in (
+            "https://login.tailscale.com/a/demo",
+            "Bearer example",
+            "tskey-example",
+            "password=example",
+        ):
+            self.assertEqual(ts.redact(line), "[redacted]")
+
+    def test_login_timeout_and_resume(self):
+        self.prefs["advertise-routes"] = ""
+        self.data["BackendState"] = "NeedsLogin"
+        launch = self.mock("subprocess.Popen")
+        proc = launch.return_value.__enter__.return_value
+        url = "https://login.tailscale.com/a/example"
+        proc.communicate.side_effect = [
+            subprocess.TimeoutExpired("tailscale", 1, output=url.encode()),
+            (url, None),
+        ]
+        proc.returncode = 1
+        with self.assertRaisesRegex(RuntimeError, "Login incomplete"):
+            vpn.connection("up")
+        self.assertFalse(state.read().config.vpn.enabled)
+        self.assertNotIn(url, state.STATE.read_text())
+        self.assertIn("--accept-dns=false", launch.call_args.args[0])
+        proc.communicate.side_effect = None
+        proc.communicate.return_value = ("", None)
+        proc.returncode = 0
+        ts.status.side_effect = [self.data, STATUS]
+        vpn.connection("up")
+        self.assertTrue(state.read().config.vpn.enabled)
+
+    def test_down_does_not_remove_routes(self):
+        vpn.routes(True)
+        vpn.connection("down")
+        self.assertTrue(state.read().vpn_route)
+        self.run_cmd.assert_called_with("tailscale", "down")
+
+    def test_purge_needs_second_confirmation(self):
+        self.st.vpn_package = True
+        state.save(self.st)
+        remove = self.mock("nexus.vpn.tailscale.remove")
+        with (
+            patch("builtins.input", side_effect=["REMOVE", "no"]),
+            self.assertRaises(RuntimeError),
+        ):
+            from nexus.cli.commands.vpn import execute
+
+            execute(cli.parser().parse_args(["vpn", "uninstall", "--purge"]))
+        remove.assert_not_called()
+        self.assertTrue(state.read().vpn_package)
+
+    def test_route_verification(self):
+        self.run_cmd.side_effect = None
+        with self.assertRaisesRegex(RuntimeError, "verification failed"):
+            vpn.routes(True)
+        self.assertFalse(state.read().vpn_route)
+
+    def test_unknown_preferences(self):
+        self.prefs.clear()
+        with self.assertRaisesRegex(RuntimeError, "Cannot read"):
+            vpn.routes(True)
+        self.run_cmd.assert_not_called()

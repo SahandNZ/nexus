@@ -27,7 +27,7 @@ class CliTests(Isolated):
         args = [(name,) for name in COMMANDS] + [
             (group, name) for group, (_, names) in GROUPS.items() for name in names
         ]
-        self.assertEqual(len(args), 35)
+        self.assertEqual(len(args), 48)
         for a in args:
             with self.subTest(command=a):
                 out = io.StringIO()
@@ -41,7 +41,7 @@ class CliTests(Isolated):
 
     def test_only_current_groups_are_accepted(self):
         parser = cli.parser()
-        self.assertEqual(set(GROUPS), {"wan", "lan", "ap", "config"})
+        self.assertEqual(set(GROUPS), {"wan", "lan", "ap", "config", "vpn"})
         for old in ("uplink", "wifi", "access-point"):
             with (
                 self.subTest(name=old),

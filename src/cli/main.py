@@ -40,9 +40,16 @@ def main(argv=None):
         args = parser().parse_args(argv)
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG)
+        if (
+            args.action == "vpn"
+            and args.operation in ("down", "logout", "uninstall")
+            and os.environ.get("SSH_CONNECTION")
+            and not args.dry_run
+        ):
+            print("Warning: this SSH session may disconnect.", file=sys.stderr)
         if args.risk and not args.dry_run:
             local_access(args.risk, snapshot().get("ap", {}).get("interface"))
-        if args.privileged and not (args.action == "install" and args.dry_run):
+        if args.privileged and not (args.action in ("install", "vpn") and args.dry_run):
             if os.geteuid():
                 if Path(sys.argv[0]).resolve() != BIN:
                     raise RuntimeError(

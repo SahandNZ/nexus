@@ -3,6 +3,8 @@
 import argparse
 from importlib import import_module
 
+from .commands.vpn import HELP as VPN_HELP
+
 COMMANDS = (
     "install",
     "uninstall",
@@ -15,7 +17,9 @@ COMMANDS = (
     "doctor",
     "version",
 )
+
 GROUPS = {
+    "vpn": ["manage private remote access", list(VPN_HELP)],
     "wan": [
         "manage saved internet connections",
         [
@@ -89,6 +93,9 @@ def register(parser):
     for name in COMMANDS:
         import_module(".commands." + name, __package__).register(subs)
     for group, (helptext, names) in GROUPS.items():
+        if group == "vpn":
+            import_module(".commands.vpn", __package__).register(subs)
+            continue
         nested = subs.add_parser(
             group, help=helptext, description=helptext
         ).add_subparsers(dest="operation", required=True)

@@ -12,4 +12,10 @@ def register(subparsers):
 
 
 def execute(args):
-    return doctor()
+    from ...vpn import service
+    from .vpn import diagnose
+
+    result = doctor()
+    if service.context()[1]["enabled"]:
+        result = max(result, diagnose(False))
+    return result
