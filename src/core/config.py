@@ -125,6 +125,30 @@ class Routing:
 
 
 @dataclass
+class VPN:
+    provider: str = "tailscale"
+    enabled: bool = False
+    subnet_router: bool = False
+    advertise_lan: bool = True
+    accept_routes: bool = False
+    accept_dns: bool = False
+    exit_node: bool = False
+
+    def validate(self):
+        require(
+            self.provider == "tailscale"
+            and all(
+                type(v) is bool for k, v in asdict(self).items() if k != "provider"
+            ),
+            "Invalid VPN provider or boolean.",
+        )
+        require(
+            not (self.exit_node or self.accept_dns or self.accept_routes),
+            "Nexus cannot select exit nodes or import DNS or routes.",
+        )
+
+
+@dataclass
 class Config:
     ap: AccessPoint
     uplinks: dict[str, Link]
@@ -133,6 +157,7 @@ class Config:
     monitoring: Monitoring = field(default_factory=Monitoring)
     routing: Routing = field(default_factory=Routing)
     log_level: str = "INFO"
+    vpn: VPN = field(default_factory=VPN)
 
     @property
     def primary(self):
@@ -164,6 +189,7 @@ class Config:
         )
         ids = {identifier(a.uuid)}
         ssid(a.ssid)
+        self.vpn.validate()
         gateway(a.gateway)
         require(a.security == "wpa2-ccmp", "Supported AP security is wpa2-ccmp.")
         integer(a.channel, 1, 48, "ap.channel")
@@ -251,6 +277,7 @@ class Config:
             values = dict(data)
             values["ap"] = AccessPoint(**values["ap"])
             values["uplinks"] = {k: Link(**v) for k, v in values["uplinks"].items()}
+            values["vpn"] = VPN(**values.get("vpn", {}))
             values["routing"] = Routing(**values.get("routing", {}))
             values["monitoring"] = Monitoring(**values.get("monitoring", {}))
             return cls(**values).validate()
@@ -272,6 +299,7 @@ class Config:
         require(
             key
             in {
+                "vpn.advertise_lan",
                 "ap.ssid",
                 "ap.channel",
                 "ap.sync",
@@ -305,9 +333,24 @@ class State:
     legacy: dict
     temporary: Optional[str] = None
     version: int = 2
+    vpn_package: bool = False
+    vpn_route: str = ""
+    vpn_node: str = ""
 
     def validate(self):
         self.config.validate()
+        require(
+            type(self.vpn_package) is bool
+            and isinstance(self.vpn_route, str)
+            and isinstance(self.vpn_node, str)
+            and bool(self.vpn_node) == bool(self.vpn_route),
+            "Invalid VPN ownership.",
+        )
+        if self.vpn_route:
+            require(
+                self.vpn_route == str(gateway(self.config.ap.gateway).network),
+                "Disable managed VPN routes before changing LAN.",
+            )
         require(
             self.version == 2 and isinstance(self.legacy, dict),
             "Unsupported state version or migration data.",

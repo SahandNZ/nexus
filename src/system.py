@@ -19,14 +19,15 @@ HEALTH = Path("/run/nexus-router/health.json")
 SAFE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 
 
-def run(*args, check=True):
+def run(*args, check=True, timeout=70, cwd=None):
     logging.debug("Executing %s", args[0])
     try:
         p = subprocess.run(
             args,
             capture_output=True,
             text=True,
-            timeout=70,
+            timeout=timeout,
+            cwd=cwd,
             env={"PATH": SAFE_PATH, "LC_ALL": "C", "LANG": "C"},
         )
     except subprocess.TimeoutExpired:
