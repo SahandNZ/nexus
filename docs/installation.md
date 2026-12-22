@@ -4,11 +4,36 @@
 
 ## System CLI
 
-Use a local console with a recovery path. On an Ubuntu test machine with NetworkManager, systemd and a connected auto-connecting Wi-Fi profile, review the checkout and run the following commands.
+The one-command installer needs Linux, Bash, curl, coreutils, `/usr/bin/python3` 3.10+ and sudo for non-root users. It installs the command separately from router setup.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SahandNZ/nexus/main/install.sh | bash
+```
+
+The command runs code from the current `main` branch. To inspect the script first, download it into a fresh directory and read it before running it.
+
+```bash
+curl -fsSLo install.sh https://raw.githubusercontent.com/SahandNZ/nexus/main/install.sh
+less install.sh
+bash install.sh --dry-run
+bash install.sh
+```
+
+The script downloads a specific Git commit over HTTPS, checks its SHA-256 digest and builds a standalone Python executable in a temporary directory. The preview verifies the version and dashboard entry point without sudo. A normal installation also asks for sudo when needed and installs the command at `/usr/local/bin/nexus`. The checksum protects the archive relative to the script you trust. If verification fails, stop and review the source before retrying.
+
+The script leaves OS packages, network profiles, routes, firewall and systemd unchanged. You can also build directly from a reviewed checkout with `sudo python3 -I bootstrap.py --install`. Follow the [upgrade steps](#upgrades) before replacing a running installation.
+
+## Router requirements
+
+Use a local console with a recovery path. Router setup requires systemd, NetworkManager and a connected Wi-Fi profile with autoconnect enabled. On Ubuntu, install missing packages as needed.
 
 ```bash
 sudo apt install python3 network-manager iw iproute2 iputils-ping dnsmasq-base wpasupplicant
-sudo python3 -I bootstrap.py --install
+```
+
+## Preview and configure the router
+
+```bash
 command -v nexus
 nexus version
 nexus doctor
@@ -46,7 +71,7 @@ Check that the service is active and enabled for boot. The private profile shoul
 
 ## Upgrades
 
-Stop a working service locally with the existing CLI before replacing the executable. This lets the old cleanup logic remove the resources it owns. Keep a protected copy of the previous executable, installation state and managed NetworkManager profiles for recovery. Review the new source, rerun the bootstrap with `--install`, run `nexus config validate`, then `nexus start`. See [migration](migration.md) for v0.1 and older scripts.
+Stop a working service locally with `nexus stop` before replacing the executable. This lets the old cleanup logic remove the resources it owns. Keep a protected copy of the previous executable, installation state and managed NetworkManager profiles for recovery. Review the new source, rerun the one-command installer or the bootstrap with `--install`, run `nexus config validate`, then `nexus start`. See [migration](migration.md) for v0.1 and older scripts.
 
 ## Removal
 

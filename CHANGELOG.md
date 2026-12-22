@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- Added a one-command Bash installer with source verification and a temporary build preview. Router setup remains an explicit step.
+- Added hotspot name and channel checks to installation previews.
 - Added `nexus watch` for interactive monitoring and plain snapshots. Both the dashboard and `nexus install --dry-run` work without sudo.
 - Organized the CLI into `wan`, `lan`, `wifi` and `config` with one module per command. Earlier group names are no longer accepted. See [migration](docs/migration.md#updating-cli-scripts).
 - Added LAN gateway updates, IPv4 neighbor inspection and interface-scoped DHCP lease reporting. Existing configuration keys and JSON fields remain compatible.

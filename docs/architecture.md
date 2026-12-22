@@ -20,13 +20,14 @@ src/nexus/
   __main__.py             python -m nexus
   cli/
     main.py               parsing, elevation and exit codes
+    dashboard.py          live terminal display and plain snapshots
     registry.py           explicit command registry
     commands/             one module per command
       wan/ lan/ wifi/ config/
   core/                   typed configuration, migration reader and locking
   installation/           preflight, provisioning, rollback and legacy services
   network/                NetworkManager, LAN, Wi-Fi, SSH, probes and routes
-  services/               switching, selection policy, settings, status and systemd
+  services/               switching, selection policy, traffic, settings and status
   router.py               daemon and service cleanup
   policy.py               sample scoring
   system.py               command and filesystem adapters
@@ -36,6 +37,7 @@ tests/
 docs/                     operator and contributor guidance
 .github/workflows/        CI
 bootstrap.py              standalone build and trusted CLI installation
+install.sh                verified source download and CLI setup
 pyproject.toml            wheel metadata and console entry point
 ```
 

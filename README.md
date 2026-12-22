@@ -41,20 +41,26 @@ flowchart LR
 - **Check the radio.** The primary adapter must support a Wi-Fi station and an AP together. A simultaneous phone connection on that radio requires two stations plus an AP. Nexus uses one channel per primary radio. An independent adapter can handle a different channel.
 - **Check the host.** Connect the primary Wi-Fi through NetworkManager and enable autoconnect. Choose a private subnet that avoids upstream, container and VPN routes. Review [security and metered traffic](SECURITY.md).
 
-The Python CLI is tested with simulated system commands. Physical validation of this version is still pending. See the [hardware checklist](docs/troubleshooting.md#physical-validation-still-required).
+Tests cover simulated router operations and real Linux routes in an isolated network namespace. Read-only checks have also run on physical Wi-Fi hardware. Follow the [hardware checklist](docs/troubleshooting.md#physical-validation-still-required) to verify association, forwarding and recovery on your machine.
 
 ## Quick start
 
-Run these commands from a reviewed checkout on an Ubuntu test host. The bootstrap installs only the CLI at `/usr/local/bin/nexus`.
+On Linux with Bash, curl and Python 3.10+, install the CLI with one command.
 
 ```bash
-sudo apt install python3 network-manager iw iproute2 iputils-ping dnsmasq-base wpasupplicant
-sudo python3 -I bootstrap.py --install
+curl -fsSL https://raw.githubusercontent.com/SahandNZ/nexus/main/install.sh | bash
+```
+
+This executes the [installer](install.sh) from `main`. It verifies a pinned source archive and installs `/usr/local/bin/nexus` using sudo when needed. Your current Wi-Fi, routes and services stay unchanged. See [installation options](docs/installation.md) to inspect the script, preview the build without sudo, or install from a checkout.
+
+Check the host and preview the network configuration. On Ubuntu, [install any missing system dependencies](docs/installation.md#router-requirements) first.
+
+```bash
 nexus doctor
 nexus install --dry-run
 ```
 
-Review the selected station, private gateway and any detected older services. When ready, install the networking service.
+Review the selected station, private gateway and any detected older services. When ready, install the networking service **from a local console**.
 
 ```bash
 nexus install
@@ -66,7 +72,7 @@ nexus lan status
 2. Confirm with `INSTALL`. Enter the private Wi-Fi password and any requested hotspot password at the hidden prompts. Use 8–63 printable ASCII characters.
 3. Join the private SSID, normally `Nexus`, from another device. Check its address and test access to the gateway. Then verify DNS and HTTPS with cellular data disabled on that client.
 
-The installer enables `nexus-router.service` at boot. The CLI requests sudo when needed. See [installation options](docs/installation.md) for custom interfaces, SSIDs and subnets.
+Router setup enables `nexus-router.service` at boot. See [installation options](docs/installation.md) for custom interfaces, SSIDs and subnets.
 
 ## Everyday tasks
 

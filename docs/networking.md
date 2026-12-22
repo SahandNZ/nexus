@@ -77,6 +77,8 @@ The preview checks eligibility and radio compatibility. The actual switch can re
 
 Manual selection persists. During an outage, the requested name in `manual` can differ from the actual path in `active`. Nexus normally falls back to a working link and tries to return to the requested one.
 
+To keep the phone as a backup, run `nexus wan switch home --no-strict` after setup. The service prefers home while it works and can fall back to a healthy phone. Health probes still use some mobile data. In automatic mode a higher-quality mobile link can win even while home is online.
+
 ```bash
 nexus wan switch travel --strict
 nexus wan switch home --no-strict
