@@ -148,6 +148,15 @@ For scripts, use `nexus status --json`, `nexus wan status --json`, `nexus lan st
 
 From a 0.5.0 checkout, build the CLI with `sudo python3 -I bootstrap.py --install` on Linux. The curl installer remains pinned to the earlier verified archive until release. Existing router installations keep VPN disabled. Run `nexus vpn setup` on the router after reviewing the [VPN guide](docs/vpn.md). You can use ordinary OpenSSH between peers without sharing the LAN.
 
+For a standalone WSL2 peer, install only the CLI from the checkout. Skip router provisioning. In WSL run the following, then open the private login link and use the router name or address shown in the peer list.
+
+```bash
+nexus vpn setup --hostname dell-wsl
+nexus vpn doctor
+nexus vpn peers --online
+nexus vpn ping zenbook
+```
+
 ## How failover works
 
 Nexus probes each enabled, connected link about every five seconds. One responding internet target is enough for a successful round. Two completely missed rounds normally permit failover. With about 30 seconds of history, the router can switch for a 20% quality improvement. A lower numeric priority wins when scores are close.

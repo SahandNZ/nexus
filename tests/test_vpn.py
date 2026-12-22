@@ -10,7 +10,7 @@ from support import Isolated
 from nexus import cli
 from nexus.core import state
 from nexus.core.config import Config
-from nexus.vpn import network
+from nexus.vpn import client, network
 from nexus.vpn import service as vpn
 from nexus.vpn import tailscale as ts
 
@@ -37,6 +37,7 @@ STATUS = {
 class VPNTests(Isolated):
     def setUp(self):
         super().setUp()
+        self.mock("platform.release", return_value="6.8-generic")
         self.mock("sys.stdout", new_callable=io.StringIO)
         self.mock("nexus.vpn.network.read", return_value=None)
         self.mock("nexus.vpn.tailscale.installed", return_value=True)
@@ -292,3 +293,67 @@ class VPNTests(Isolated):
         with self.assertRaisesRegex(RuntimeError, "Cannot read"):
             vpn.routes(True)
         self.run_cmd.assert_not_called()
+
+    def wsl(self):
+        self.mock("platform.release", return_value="6.18.58.1-microsoft-standard-WSL2")
+        self.mock("nexus.vpn.client.FILE", self.tmp / "client" / "vpn.json")
+        self.mock("nexus.vpn.client.preflight")
+        self.mock(
+            "nexus.core.state.read", side_effect=AssertionError("router accessed")
+        )
+        self.mock(
+            "nexus.core.state.locked", side_effect=AssertionError("router locked")
+        )
+        self.prefs["advertise-routes"] = ""
+
+    def test_wsl_without_router(self):
+        self.wsl()
+        self.prefs["hostname"] = "dell-wsl"
+        vpn.install()
+        vpn.connection("up", "dell-wsl")
+        self.assertEqual(vpn.info()["mode"], "client")
+        self.assertTrue(client.read()["enabled"])
+        checks = [row["check"] for row in vpn.doctor()]
+        self.assertIn("OpenSSH service or socket active", checks)
+        self.assertNotIn("IPv4 forwarding", checks)
+        self.run_cmd.assert_not_called()
+        vpn.connection("down")
+        self.assertFalse(client.read()["enabled"])
+        vpn.uninstall(False)
+        self.assertFalse(client.FILE.exists())
+        self.run_cmd.assert_called_once_with("tailscale", "down")
+
+    def test_wsl_setup_no_router_prompt(self):
+        self.wsl()
+        from nexus.cli.commands.vpn import setup
+
+        self.prefs["hostname"] = "dell-wsl"
+        with (
+            patch("builtins.input", side_effect=AssertionError("Unexpected prompt")),
+            patch("nexus.cli.commands.vpn.diagnose", return_value=0),
+        ):
+            self.assertEqual(setup("dell-wsl"), 0)
+        self.assertFalse(vpn.info()["desired"]["subnet_router"])
+
+    def test_no_wsl_advertisements(self):
+        self.wsl()
+        for flag in (True, False):
+            with self.assertRaisesRegex(RuntimeError, "client"):
+                vpn.routes(flag)
+        self.prefs["advertise-routes"] = "10.24.0.0/16"
+        with self.assertRaises(RuntimeError):
+            vpn.connection("up")
+        self.run_cmd.assert_not_called()
+
+    def test_wsl_name(self):
+        self.wsl()
+        for name in ("--ssh", "invalid name", "x;reboot"):
+            with self.assertRaises(RuntimeError):
+                vpn.connection("up", name)
+
+        def change(*args):
+            self.prefs["hostname"] = args[-1].split("=")[1]
+
+        self.run_cmd.side_effect = change
+        vpn.connection("up", "dell-wsl")
+        self.run_cmd.assert_called_once_with("tailscale", "set", "--hostname=dell-wsl")

@@ -329,3 +329,20 @@ def remove(purge):
 
 def netcheck():
     return mapping(probe("tailscale", "netcheck", "--format=json", timeout=20))
+
+
+def client_connect(hostname=None):
+    start()
+    p = prefs()
+    require(
+        advertisements(p) == []
+        and p.get("advertise-exit-node") is False
+        and p.get("exit-node") == ""
+        and p.get("ssh") is False
+        and p.get("accept-routes") is False,
+        "Client requires readable preferences, no advertised or accepted routes, exit node or Tailscale SSH. Check nexus vpn status.",
+    )
+    connect()
+    if hostname and prefs().get("hostname") != hostname:
+        run("tailscale", "set", "--hostname=" + hostname)
+        require(prefs().get("hostname") == hostname, "Unable to verify the peer name.")

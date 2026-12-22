@@ -2,6 +2,7 @@
 
 ## 0.5.0 (unreleased)
 
+- Detect standalone WSL2 VPN clients and check OpenSSH without installing router services.
 - Add optional Tailscale setup, peer inspection, redacted logs and VPN diagnostics.
 - Manage the configured AP subnet independently of VPN connection state. Preserve externally configured routes and installations.
 - Include configured VPN health in status and doctor without coupling VPN availability to WAN failover.

@@ -144,8 +144,8 @@ See the [operator guide](vpn.md). `nexus vpn` defaults to status. Mutations acce
 | --- | --- |
 | `nexus vpn status [--json]` | Read live state and saved intent |
 | `nexus vpn install` | Install the signed client and start its daemon |
-| `nexus vpn setup` | Interactive login and optional LAN sharing |
-| `nexus vpn up` | Connect or request authentication |
+| `nexus vpn setup [--hostname NAME]` | Interactive login. WSL uses client mode and skips LAN sharing |
+| `nexus vpn up [--hostname NAME]` | Connect or request authentication |
 | `nexus vpn down [--yes]` | Disconnect while keeping credentials. Only bypass the warning prompt from a safe console |
 | `nexus vpn ip [--4 or --6] [--json]` | Print one address per line or a JSON object |
 | `nexus vpn peers [--online or --offline] [--json]` | List visible peers without probing |

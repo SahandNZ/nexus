@@ -1,6 +1,6 @@
 """VPN command tree."""
 
-from ....vpn import service
+from ....vpn import client, service
 from ...output import emit
 
 HELP = {
@@ -37,6 +37,11 @@ def register(subs):
             change=change,
             json_output=name in ("status", "peers", "doctor", "routes", "ip"),
         )
+        if name in ("setup", "up"):
+            p.add_argument(
+                "--hostname",
+                help="set the WSL peer name without changing the Linux hostname",
+            )
         if name == "down":
             p.add_argument("--yes", action="store_true")
         if name == "routes":
@@ -71,18 +76,25 @@ def summary():
     emit(report, False, 2)
 
 
-def setup():
+def setup(hostname=None):
+    if hostname:
+        if not client.standalone():
+            raise RuntimeError("--hostname is only for a WSL client.")
+        client.validate_name(hostname)
+    if client.standalone():
+        client.preflight()
+        print("WSL client mode. No AP, forwarding or subnet advertisement.")
     p = service.provider()
     if not p.installed():
         confirm("INSTALL", "Install the VPN provider?")
         service.install()
-    service.connection("up")
+    service.connection("up", hostname)
     r = service.info()
     if r["lan"] and input(
         f"Advertise {r['lan']} to authorized peers? [y/N] "
     ).lower() in ("y", "yes"):
         service.routes(True)
-    elif not r["lan"]:
+    elif not r["lan"] and not client.standalone():
         print("LAN unavailable. Check nexus lan status.")
     print("Checking connectivity. Test a specific peer with nexus vpn ping NAME.")
     code = diagnose(False)
@@ -160,7 +172,7 @@ def execute(args):
     elif op == "ping":
         print(p.ping(args.peer))
     elif op == "setup":
-        return setup()
+        return setup(args.hostname)
     elif op == "install":
         service.install()
     elif op == "uninstall":
@@ -175,6 +187,6 @@ def execute(args):
             )
         if op == "down" and not args.yes:
             confirm("DOWN", "Disconnecting may end VPN and SSH sessions.")
-        service.connection(op)
+        service.connection(op, getattr(args, "hostname", None))
     if args.privileged:
         print("Completed", op)

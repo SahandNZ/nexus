@@ -5,7 +5,7 @@ from dataclasses import asdict
 from ..core import state
 from ..core.config import require
 from ..services.status import snapshot
-from . import PROVIDERS, network
+from . import PROVIDERS, client, network
 
 
 def provider():
@@ -13,6 +13,8 @@ def provider():
 
 
 def context():
+    if client.standalone():
+        return {}, dict(enabled=client.read()["enabled"], subnet_router=False)
     try:
         c = state.read().config
         return asdict(c.ap), asdict(c.vpn)
@@ -53,6 +55,7 @@ def info():
         version = raw.splitlines()[0] if raw else None
     return dict(
         provider=p.NAME,
+        mode="client" if client.standalone() else "router",
         installed=installed,
         version=version,
         daemon=p.daemon() if installed else None,
@@ -99,6 +102,10 @@ def route_report():
 
 
 def routes(enable):
+    require(
+        not client.standalone(),
+        "WSL is a client. Run route management on the Nexus router.",
+    )
     p = provider()
     # Collect slow network observations without blocking router health checks.
     snapshot_state = state.read()
@@ -147,19 +154,41 @@ def routes(enable):
 
 def install():
     p = provider()
-    st = state.read()
+    standalone = client.standalone()
+    if standalone:
+        client.preflight()
+        owned = client.read()["package"]
+    else:
+        owned = state.read().vpn_package
     if not p.installed():
         p.install()
-        with state.locked() as st:
-            st.vpn_package = True
-            state.save(st)
-    if st.vpn_package:
+        owned = True
+        if standalone:
+            client.save(package=True)
+        else:
+            with state.locked() as st:
+                st.vpn_package = True
+                state.save(st)
+    if owned:
         p.enable()
     else:
         p.start()
 
 
-def connection(action):
+def connection(action, hostname=None):
+    if client.standalone():
+        p = provider()
+        require(p.installed(), "Run nexus vpn install first.")
+        if action == "up":
+            if hostname:
+                client.validate_name(hostname)
+            client.preflight()
+            p.client_connect(hostname)
+        else:
+            p.disconnect(action == "logout")
+        client.save(enabled=action == "up")
+        return
+    require(not hostname, "--hostname is only for a WSL client.")
     state.read()
     p = provider()
     require(p.installed(), "Run nexus vpn install first.")
@@ -176,6 +205,15 @@ def connection(action):
 
 def uninstall(purge):
     p = provider()
+    if client.standalone():
+        owned = client.read()["package"]
+        require(not purge or owned, "Cannot purge an external installation.")
+        if owned:
+            p.remove(purge)
+        else:
+            print("External installation and login retained.")
+        client.FILE.unlink(missing_ok=True)
+        return
     st = state.read()
     require(not purge or st.vpn_package, "Cannot purge an external installation.")
     routes(False)
@@ -253,6 +291,42 @@ def doctor():
         "Run tailscale netcheck. Direct paths may be limited.",
         True,
     )
+    if client.standalone():
+        check(
+            "No local advertisements",
+            r["advertised_routes"] == []
+            if r["advertised_routes"] is not None
+            else None,
+            "Review nexus vpn routes.",
+        )
+        check(
+            "No exit node",
+            r["exit_node"] is False and r["advertise_exit_node"] is False
+            if r["exit_node"] is not None
+            else None,
+            "Review nexus vpn status.",
+        )
+        check(
+            "Internet outside VPN",
+            r["active_wan"] != p.INTERFACE if r["active_wan"] else None,
+            "Check the WSL default route.",
+        )
+        units = [
+            network.read("systemctl", "show", "-p", "ActiveState", "--value", unit)
+            for unit in ("ssh.service", "ssh.socket", "sshd.service")
+        ]
+        check(
+            "OpenSSH service or socket active",
+            "active" in units if any(units) else None,
+            "Check the existing OpenSSH service and access policy.",
+            True,
+        )
+        check(
+            "WSL TUN",
+            network.read("test", "-c", "/dev/net/tun") is not None,
+            "Check WSL2 kernel support.",
+        )
+        return checks
     check(
         "IPv4 forwarding",
         network.forwarding(),

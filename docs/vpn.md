@@ -22,8 +22,17 @@ Use a personal tailnet and follow institutional device and network policies. Rev
 
 ## Dell to home walkthrough
 
-1. Choose **one** Dell endpoint. For independent WSL2, leave Windows signed out and stop its Tailscale client. Use a systemd-enabled Linux distribution with TUN available and follow the [official Linux packages](https://pkgs.tailscale.com/stable/). Inside WSL run `sudo systemctl enable --now tailscaled` then `sudo tailscale up --accept-dns=false --accept-routes=false`. Authenticate in the browser. Keep WSL running when you need inbound access. Verify `tailscale ip -4` and check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2). Avoid simultaneous Windows and WSL tunnels.
-2. For the **Windows alternative**, leave the WSL client disconnected, install [Tailscale for Windows](https://tailscale.com/download/windows) and sign in to the same tailnet as the router. Leave exit nodes off. Check `tailscale status` and `Get-NetRoute -DestinationPrefix 0.0.0.0/0` in PowerShell. Record the Wi-Fi gateway and normal internet egress before testing. Neither Dell mode needs to advertise any subnet.
+1. In Ubuntu on WSL2, install the Nexus CLI from a reviewed checkout of this branch with `sudo python3 -I bootstrap.py --install`. Skip router provisioning. Do not run `nexus install` on Dell. The CLI detects the Microsoft kernel, uses separate settings under `/var/lib/nexus-client` and never needs a router configuration. Keep the distribution running for inbound SSH. Check the [WSL2 MTU guidance](https://tailscale.com/kb/1295/install-windows-wsl2) and avoid running two VPN clients on the same host.
+
+```bash
+nexus vpn setup --hostname dell-wsl
+nexus vpn status
+nexus vpn ip --4
+nexus vpn doctor
+nexus vpn routes
+```
+
+2. Setup checks systemd and TUN, offers installation if needed, starts the service and shows a private browser link when login is required. Sign in to the same personal tailnet as the Zenbook. The name applies only to the overlay. Check for client mode, no advertised routes and no exit node. Doctor checks OpenSSH service or socket state, the internet path, DNS, UDP and relay reachability. It never changes SSH settings. Use `nexus vpn down` and `nexus vpn up` to reconnect, or rerun setup to resume. No subnet imports are needed for SSH to the Zenbook overlay IP. The [native Windows client](https://tailscale.com/download/windows) is an alternative for a different deployment, outside this WSL-only workflow.
 3. On the installed Zenbook router with the 0.5.0 CLI, run the following from a private console.
 
 ```bash
@@ -44,10 +53,16 @@ nexus vpn routes --json
 nexus vpn doctor
 ```
 
-5. In [Machines](https://login.tailscale.com/admin/machines), select the Zenbook, edit route settings and approve only the expected home subnet, here `10.42.0.0/24`. Follow the [subnet guide](https://tailscale.com/kb/1019/subnets). A local advertisement alone does not establish approval. A dash or JSON null means unknown. Verify that Dell advertises nothing using `tailscale get --json` on Dell and review the admin console. Never advertise NTNU, WSL, Docker or WAN ranges.
-6. On independent WSL, review every approved route before optionally enabling imports with `sudo tailscale set --accept-routes=true`. This accepts other available routes too. Check `ip route get 10.42.0.1`, `tailscale ping zenbook` and a permitted LAN service. Use the actual overlay IP if DNS is disabled. In Windows mode run `tailscale ping zenbook` and `Test-NetConnection 10.42.0.1 -Port 22`. From WSL separately try `ip route get 10.42.0.1` and `ssh sahand@10.42.0.1`. WSL NAT and mirrored networking differ. A Windows route alone cannot prove WSL connectivity. With Windows signed out, Windows itself has no implicit access through the WSL node.
+5. For a peer-only link skip route approval. If sharing the home LAN with other clients, in [Machines](https://login.tailscale.com/admin/machines) select the Zenbook, edit route settings and approve only the expected home subnet, here `10.42.0.0/24`. Follow the [subnet guide](https://tailscale.com/kb/1019/subnets). A local advertisement alone does not establish approval. A dash or JSON null means unknown. Verify that Dell advertises nothing using `nexus vpn routes` and review the admin console.
+6. Inside WSL test the router after both peers authenticate. Substitute the exact IP shown by the peer list if the name differs. A host route on the Windows side cannot demonstrate WSL connectivity. The WSL client rejects subnet advertisement and expects route imports off.
+
+```bash
+nexus vpn peers --online
+nexus vpn ping zenbook
+```
+
 7. For direct OpenSSH, use `ssh sahand@ZENBOOK_OVERLAY_IP` or `ssh USER@WSL_OVERLAY_IP` with the real address and an already listening sshd. Verify fingerprints through the existing trusted SSH path. Existing aliases and ProxyJump stay available. No Tailscale SSH server is needed.
-8. Recheck the Windows gateway, WSL `ip route get 1.1.1.1`, Zenbook `nexus wan status` and normal egress. Confirm no exit node and no Dell advertisements. During a planned failover to the Android hotspot, repeat the peer ping and LAN service test after WAN recovery and again on return to the Archer. Check `nexus vpn doctor` after each switch.
+8. Recheck WSL `nexus vpn doctor`, Zenbook `nexus wan status` and normal egress. Confirm no exit node and no Dell advertisements. During a planned failover to the Android hotspot, repeat the peer ping and LAN service test after WAN recovery and again on return to the Archer. Check `nexus vpn doctor` after each switch.
 
 ## Settings
 
