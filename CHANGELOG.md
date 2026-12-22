@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.3.1 (unreleased)
+## 0.4.0
+
+- Redesign `nexus watch` with live traffic charts, WAN health history and a scrollable Wi-Fi client table. Press `g` for expanded charts, `c` for clients or `d` for routing details.
+- Show per-client transfer rates, connection time, signal and IP address from local station counters and the neighbor cache. No service restart is required.
+
+## 0.3.1
 
 - Save the AP band and channel in its managed profile before activation. Synchronize a matching older NetworkManager runtime profile and restore both files on activation failure.
 - Move Python sources directly into `src/` while retaining the public `nexus` imports and executable.

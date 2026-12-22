@@ -1,5 +1,6 @@
 """Responsive terminal presentation for nexus watch."""
 
+import math
 import os
 import sys
 import time
@@ -44,103 +45,464 @@ def link_label(link):
     return "healthy" if link["healthy"] else "failed"
 
 
-def dashboard(report, width):
-    rows = []
+def cells(text):
+    return sum(2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in text)
 
-    def add(text, style="normal"):
-        rows.append((style, clip(text, width)))
 
+def field(text, width):
+    value = clip(str(text), width)
+    return value + " " * max(0, width - cells(value))
+
+
+def split_line(left, right, width, fill=" "):
+    gap = width - cells(left) - cells(right)
+    return left + fill * gap + right if gap >= 1 else clip(left, width)
+
+
+def spark(values, width, ceiling=None, level=0, height=1):
+    """Render one horizontal slice of a graph, counting levels from the bottom."""
+    samples = values[-width:]
+    peak = ceiling or max((n for n in samples if n), default=1)
+
+    def block(value):
+        if value is None:
+            return " "
+        if not value:
+            return " " if level else "·"
+        units = max(1, round(8 * height * value / peak)) - level * 8
+        return " ▁▂▃▄▅▆▇█"[max(0, min(8, units))]
+
+    return "".join(map(block, samples)).rjust(width)
+
+
+class Frame:
+    def __init__(self, width):
+        self.outer = max(1, width)
+        self.width = max(1, width - 4)
+        self.rows: list[tuple[str, str]] = []
+
+    def section(self, name, hint=""):
+        start = "├" if self.rows else "╭"
+        right = f" {hint} ──╮" if hint else "╮"
+        if self.rows:
+            right = right[:-1] + "┤"
+        left = start + "─ " + name + " "
+        if cells(left + right) >= self.outer:
+            right = right[-1]
+        self.rows.append(
+            ("section", clip(split_line(left, right, self.outer, "─"), self.outer))
+        )
+        return len(right) > 1
+
+    def line(self, text, style="normal", right=""):
+        content = split_line(text, right, self.width) if right else text
+        self.rows.append(
+            (style, clip("│ " + field(content, self.width) + " │", self.outer))
+        )
+
+    def note(self, label, message, style="muted"):
+        text = label + message
+        while text:
+            part = clip(text, self.width)
+            if not part:
+                break
+            if len(part) < len(text) and " " in part.strip():
+                part = part.rsplit(" ", 1)[0]
+            self.line(part, style)
+            text = text[len(part) :].lstrip()
+
+    def finish(self):
+        self.rows.append(
+            ("section", clip("╰" + "─" * (self.outer - 2) + "╯", self.outer))
+        )
+        return self.rows
+
+
+def overview(frame, report, details):
     checked = report.get("last_check")
     age = f"{max(0, int(time.time() - checked))}s ago" if checked else "waiting"
     mode = report["mode"] or "unmanaged"
     if report.get("manual"):
         mode += f" / {report['manual']}" + (" strict" if report["strict"] else "")
-    add(f"Router  {report['service']}   |   {mode}   |   Health {age}")
-    add(
-        "IPv4    " + (report["path"] or "No route"),
-        "ok" if report["egress"] else "warn",
+    dev = report["egress"]
+    profile = next(
+        (r.get("profile") for r in report["links"] if r["device"] == dev), None
     )
+    summary = f"{report['service']}  ·  {mode}  ·  Health {age}"
+    if not frame.section("ROUTER", summary):
+        frame.note("", summary)
+    path = report["path"].split()
+    route = f"* {dev}" if dev else "No IPv4 route"
+    if profile:
+        route += "  /  " + profile
+    if "via" in path[:-1]:
+        route += "  →  " + path[path.index("via") + 1]
+    frame.line(route, "strong" if dev else "warn", "IPv4")
+    if details:
+        frame.note("Route   ", report["path"] or "—")
     if report.get("error"):
-        add(report["error"], "warn")
-    if report.get("decision"):
-        add("Policy  " + report["decision"])
-    if report.get("last_failover"):
-        add("Last switch  " + report["last_failover"])
+        frame.note("Error   ", report["error"], "warn")
+    decision = report.get("decision")
+    if decision:
+        warning = "suspended" in decision
+        if details or warning:
+            frame.note("Policy  ", decision, "warn" if warning else "muted")
+    last = report.get("last_failover")
+    if details and last and last != decision:
+        frame.note("Last switch  ", last)
+    history = report.get("history", [])
+    if history and frame.width >= 30:
+        for i, (label, style) in enumerate([("↓ RX", "rx"), ("↑ TX", "tx")]):
+            values = [sample[i] for sample in history]
+            rate = size(values[-1]) + "/s" if values[-1] is not None else "sampling"
+            prefix = f"{label} {rate:>13}  "
+            show_peak = frame.width >= 64
+            width = frame.width - len(prefix) - 2 - (19 if show_peak else 0)
+            peak = max((v for v in values[-width:] if v is not None), default=None)
+            high = (
+                f"  peak {size(peak):>10}/s" if show_peak and peak is not None else ""
+            )
+            frame.line(prefix + "▕" + spark(values, width) + "▏" + high, style)
 
-    add(" WAN   /   Internet paths", "section")
-    if report["uplinks"]:
-        for name, u in report["uplinks"].items():
-            label = link_label(u)
-            marker = (
-                "*" if u["connected"] and u["interface"] == report["egress"] else " "
-            )
-            add(
-                f"{marker} {name}  {u['interface']}  {label}  via {u.get('gateway') or '—'}"
-                f"  metric {value_or_dash(u.get('metric'))}",
-                {"healthy": "ok", "failed": "warn"}.get(label, "normal"),
-            )
-            if u.get("loss") is not None:
-                add(
-                    f"  RTT {value_or_dash(u.get('latency_ms'))} ms   Loss {u['loss']:.1%}"
-                    f"   Jitter {value_or_dash(u.get('variation_ms'))} ms"
-                    f"   Score {value_or_dash(u.get('score'))}"
+
+def latency_scale(report, width):
+    """Keep RTT comparable across WANs, even with a single sample."""
+    peak = max(
+        (
+            max(sample.rtt or 0, sample.jitter or 0)
+            for series in report.get("quality", {}).values()
+            for sample in series[-width:]
+        ),
+        default=0,
+    )
+    return max(100, math.ceil(peak / 50) * 50)
+
+
+def graphs(frame, report):
+    """Two rows per metric fit a route and two WANs on a 24-line terminal."""
+    width = frame.width - 22
+
+    def graph(label, values, style, ceiling, scale):
+        for level, caption in [(1, label), (0, scale)]:
+            bars = spark(values, width, ceiling, level, 2)
+            frame.line(field(caption, 19) + " ▕" + bars + "▏", style)
+
+    history = report.get("history", [])
+    frame.section("TRAFFIC", (report["egress"] or "No route") + "  ·  bytes/s")
+    for i, (name, style) in enumerate([("↓ RX", "rx"), ("↑ TX", "tx")]):
+        values = [pair[i] for pair in history[-width:]]
+        peak = max((n for n in values if n is not None), default=None)
+        current = values[-1] if values else None
+        graph(name + "  " + size(current), values, style, peak, "peak  " + size(peak))
+    scale = latency_scale(report, width)
+    for name, u in report["uplinks"].items():
+        frame.section(
+            "WAN  /  " + name, u["interface"] + "  ·  " + link_label(u).upper()
+        )
+        samples = report.get("quality", {}).get(name, [])
+        latency = u.get("latency_ms")
+        loss = u.get("loss")
+        graph(
+            "RTT   " + (f"{latency} ms" if latency is not None else "—"),
+            [s.rtt for s in samples],
+            "rx",
+            scale,
+            f"0–{scale} ms",
+        )
+        graph(
+            "Loss  " + (f"{loss:.1%}" if loss is not None else "—"),
+            [s.loss for s in samples],
+            "bad" if loss else "ok",
+            1,
+            "0–100%",
+        )
+        jitter = u.get("variation_ms")
+        label = "Jitter  " + (f"{jitter} ms" if jitter is not None else "—")
+        frame.line(
+            field(label, 19)
+            + " ▕"
+            + spark([s.jitter for s in samples], width, scale)
+            + "▏",
+            "tx",
+        )
+        signal = u.get("signal_dbm")
+        if signal is not None or any(s.signal is not None for s in samples):
+            label = "Signal  " + (f"{signal} dBm" if signal is not None else "—")
+            levels = [
+                max(0, 100 + s.signal) if s.signal is not None else None
+                for s in samples
+            ]
+            frame.line(field(label, 19) + " ▕" + spark(levels, width, 70) + "▏", "ok")
+    frame.line("Newest samples on the right  ·  Dots mark zero", "muted")
+
+
+def signal_meter(signal):
+    if signal is None:
+        return "—"
+    bars = max(1, min(5, (signal + 100) // 10))
+    return "▰" * bars + "▱" * (5 - bars) + f" {signal} dBm"
+
+
+def wan(frame, report, details):
+    links = report["uplinks"]
+    frame.section("WAN", "Internet paths")
+    width = (frame.width - 19) // 2
+    scale = latency_scale(report, max(1, width))
+    for name, u in links.items():
+        dev = u["interface"]
+        selected = u["connected"] and dev == report["egress"]
+        label = link_label(u)
+        style = {"healthy": "ok", "failed": "bad", "offline": "warn"}.get(
+            label, "normal"
+        )
+        marker = "*" if selected else " "
+        signal = u.get("signal_dbm")
+        radio = ""
+        if signal is not None:
+            radio = signal_meter(signal)
+        if u.get("channel"):
+            radio += f"  Ch {u['channel']}"
+        if frame.width >= 59 and cells(name) <= 12 and cells(dev) <= 10:
+            head = f"{marker} {field(name, 12)} {field(dev, 10)} {label.upper():<8}"
+            if u.get("metered") and frame.width >= 68:
+                head += "  metered"
+        else:
+            head = f"{marker} {name}  {label.upper()}"
+        if cells(head + radio) >= frame.width and radio:
+            frame.note("", head, style)
+            frame.line("  " + radio)
+        else:
+            frame.line(head, style, radio)
+        if u.get("loss") is not None:
+            rtt = f"RTT {value_or_dash(u.get('latency_ms'))} ms"
+            loss = f"Loss {u['loss']:.1%}"
+            jitter = f"Jitter {value_or_dash(u.get('variation_ms'))} ms"
+            stats = f"{rtt:<16}{loss:<14}{jitter}"
+            score = "Score " + str(value_or_dash(u.get("score")))
+            if len(stats + score) + 3 > frame.width:
+                frame.note("  ", rtt + "   " + loss)
+                frame.line("  " + jitter, "muted", score)
+            else:
+                frame.line("  " + stats, "muted", score)
+            samples = report.get("quality", {}).get(name, [])
+            if samples and frame.width >= 44:
+                rtt_chart = spark([s.rtt for s in samples], width, scale)
+                loss_chart = spark([s.loss for s in samples], width, 1)
+                frame.line(
+                    f"  RTT ▕{rtt_chart}▏   Loss ▕{loss_chart}▏",
+                    "bad" if u["loss"] else "rx",
                 )
-            if u.get("channel"):
-                add(
-                    f"  Ch {u['channel']}   {u.get('frequency_mhz')} MHz"
-                    f"   Signal {value_or_dash(u.get('signal_dbm'))} dBm"
-                )
-    else:
+        if details:
+            meta = [
+                dev,
+                "via " + (u.get("gateway") or "—"),
+                "metric " + str(value_or_dash(u.get("metric"))),
+            ]
+            if u.get("frequency_mhz"):
+                meta.append(f"{u['frequency_mhz']} MHz")
+            if u.get("metered"):
+                meta.append("metered")
+            frame.note("  ", "  ·  ".join(meta))
+    if not links:
         for route in report["defaults"]:
             dev = route.get("dev")
-            add(
-                f"{'*' if dev and dev == report['egress'] else ' '} {dev or route.get('type', 'unknown')}   via {route.get('gateway', '—')}   metric {route.get('metric', 0)}"
+            marker = "*" if dev and dev == report["egress"] else " "
+            frame.line(
+                f"{marker} {dev or route.get('type', 'unknown')}   via {route.get('gateway', '—')}   metric {route.get('metric', 0)}"
             )
         if not report["defaults"]:
-            add("  No IPv4 default routes", "warn")
-        add("  Live host data · waiting for Nexus health samples")
+            frame.line("No IPv4 default routes", "warn")
+        frame.line("Host only  ·  No Nexus health samples", "muted")
 
+
+def client_list(frame, report, expanded):
+    rows = report.get("clients")
     ap = report.get("ap") or {}
-    add(" LAN   /   Private Wi-Fi", "section")
-    if ap:
-        add(
-            f"  {ap.get('ssid', '—')}  {'up' if ap.get('connected') else 'down'}"
-            f"   {ap.get('interface', '—')}   {ap.get('gateway', '—')}"
-            f"   Ch {ap.get('channel') or '—'}   Clients {value_or_dash(ap.get('client_count'))}"
+    if expanded or not rows:
+        frame.section("CLIENTS", "Wi-Fi  ·  " + ap.get("ssid", "—"))
+    if rows is None:
+        frame.line(
+            "Station list unavailable" if ap.get("connected") else "No active Nexus AP",
+            "warn",
         )
+        return
+    if not rows:
+        frame.line("No Wi-Fi clients connected")
+        return
+
+    def table_line(identity, ip, signal, down, up, duration, received, sent, style):
+        text = f"{identity:<8} {ip:<15}"
+        if frame.width >= 39:
+            text += f"  {signal:<13}"
+        if frame.width >= 65:
+            text += f" {down:>12} {up:>12}"
+        if frame.width >= 75:
+            text += f" {duration:>9}"
+        if frame.width >= 97:
+            text += f" {received:>10} {sent:>10}"
+        frame.line(text, style)
+
+    table_line(
+        "CLIENTS",
+        "IPv4",
+        "Signal",
+        "↓ Download",
+        "↑ Upload",
+        "Connected",
+        "↓ Total",
+        "↑ Total",
+        "bar",
+    )
+    for client in rows:
+        ip = client["ipv4"] or "—"
+        signal = signal_meter(client["signal"])
+        down, up = (
+            size(client[key]) + "/s" if client[key] is not None else "—"
+            for key in ("down", "up")
+        )
+        seconds = client["seconds"]
+        duration = (
+            "—"
+            if seconds is None
+            else f"{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}"
+        )
+        received, sent = size(client.get("down_total")), size(client.get("up_total"))
+        table_line(
+            client["id"], ip, signal, down, up, duration, received, sent, "normal"
+        )
+        if expanded and frame.width < 97:
+            if frame.width < 39:
+                frame.line("Signal  " + signal)
+            if frame.width < 65:
+                frame.line(f"↓ {down}   ↑ {up}", "rx")
+            prefix = f"Connected {duration}   " if frame.width < 75 else ""
+            frame.note("", prefix + f"Total ↓ {received}   ↑ {sent}")
+
+
+def interfaces(frame, report, details):
+    ap = report.get("ap") or {}
+    if ap:
+        up = ap.get("connected")
+        rows = report.get("clients")
+        clients = "Clients " + str(
+            len(rows) if rows is not None else value_or_dash(ap.get("client_count"))
+        )
+        info = f"{'UP' if up else 'DOWN'}   {ap.get('ssid', '—')}   {ap.get('interface', '—')}   {ap.get('gateway', '—')}   Ch {ap.get('channel') or '—'}"
+        if not details and up and cells(info + clients) + 20 < frame.outer:
+            frame.section("LAN / AP", info + "   " + clients)
+        elif cells(info + clients) >= frame.width:
+            frame.section("LAN / AP")
+            frame.line(clients, "strong")
+            frame.note("", info, "ok" if up else "warn")
+        else:
+            frame.section("LAN / AP")
+            frame.line(info, "ok" if up else "warn", clients)
     else:
-        add("  No managed AP snapshot")
+        frame.section("LAN / AP")
+        frame.line("No managed AP snapshot", "muted")
 
-    add(" TRAFFIC   /   Local interface counters", "section")
-    wide = width >= 82
+    frame.section("TRAFFIC", "Local interface counters")
+    totals = frame.width >= 75
+    address = frame.width >= 55
+    meter_width = min(10, (frame.width - 83) // 2) if frame.width >= 99 else 0
+    peak = max(
+        (row[key] or 0 for row in report["traffic"] for key in ("rx", "tx")), default=0
+    )
 
-    def traffic_line(marker, name, rx, tx, address, received, sent):
-        line = f"{marker} {name:<15.15} {rx:>10} {tx:>10}  {address:<18}"
-        if wide:
-            line += f" {received:>10} {sent:>10}"
-        return line.rstrip()
+    def rate(value):
+        if not meter_width:
+            return size(value)
+        count = max(1, round(meter_width * value / peak)) if value else 0
+        meter = (
+            "█" * count + "░" * (meter_width - count)
+            if value is not None
+            else " " * meter_width
+        )
+        return f"{size(value):>10} {meter}"
 
-    add(traffic_line(" ", "Interface", "RX/s", "TX/s", "IPv4", "RX total", "TX total"))
+    rate_width = 10 + (meter_width + 1 if meter_width else 0)
+    reserved = 4 + 2 * rate_width + (20 if address else 0) + (22 if totals else 0)
+    longest = max([9] + [cells(row["device"]) for row in report["traffic"]])
+    name_width = min(15, longest, max(5, frame.width - reserved))
+    profile_width = max(0, frame.width - reserved - name_width - 2)
+    profiles = {link["device"]: link.get("profile") or "—" for link in report["links"]}
+
+    def line(marker, dev, rx, tx, ip, received, sent, style, profile):
+        text = f"{marker} {field(dev, name_width)}"
+        if profile_width >= 10:
+            text += "  " + field(profile, profile_width)
+        text += f" {rx:>{rate_width}} {tx:>{rate_width}}"
+        if address:
+            text += "  " + field(ip, 18)
+        if totals:
+            text += f" {received:>10} {sent:>10}"
+        frame.line(text, style)
+
+    line(
+        " ",
+        "Interface",
+        "RX/s",
+        "TX/s",
+        "IPv4",
+        "RX total",
+        "TX total",
+        "muted",
+        "Profile",
+    )
     for row in report["traffic"]:
         dev = row["device"]
-        marker = "*" if dev == report["egress"] else " "
-        line = traffic_line(
-            marker,
+        active = dev == report["egress"]
+        line(
+            "*" if active else " ",
             dev,
-            size(row["rx"]),
-            size(row["tx"]),
+            rate(row["rx"]),
+            rate(row["tx"]),
             row["ipv4"].splitlines()[0],
             size(row["received"]),
             size(row["sent"]),
+            "strong" if active else "normal",
+            profiles.get(dev, "—"),
         )
-        add(line, "ok" if marker == "*" else "normal")
     if not report["traffic"]:
-        add("  No network interfaces")
-    return rows
+        frame.line("No network interfaces", "muted")
+
+
+def dashboard(report, width, details=True, charts=False, clients=False):
+    frame = Frame(width)
+    if clients:
+        client_list(frame, report, True)
+        return frame.finish()
+    if charts and frame.width >= 30:
+        graphs(frame, report)
+        return frame.finish()
+    overview(frame, report, details)
+    wan(frame, report, details)
+    interfaces(frame, report, details)
+    if report.get("ap"):
+        client_list(frame, report, details)
+    return frame.finish()
 
 
 def title(version, interval, paused=False):
     return f" NEXUS {version}   {'PAUSED' if paused else 'LIVE'}   {time.strftime('%H:%M:%S')}   {interval:g}s"
+
+
+def viewport(rows, visible, offset):
+    """Scroll only the client rows if the fixed area leaves room for a device."""
+    offset = max(0, min(offset, len(rows) - visible))
+    for i, (style, _) in enumerate(rows):
+        if style == "bar" and i + 2 < visible < len(rows):
+            start = i + 1
+            count = visible - start - 1
+            return (
+                rows[:start]
+                + rows[start + offset : start + offset + count]
+                + rows[-1:],
+                offset,
+                count,
+                len(rows) - start - 1,
+            )
+    return rows[offset : offset + visible], offset, visible, len(rows)
 
 
 def interactive(screen, source, interval):
@@ -156,6 +518,11 @@ def interactive(screen, source, interval):
         "bar": curses.A_REVERSE,
         "warn": curses.A_BOLD,
         "ok": 0,
+        "strong": curses.A_BOLD,
+        "muted": 0,
+        "rx": curses.A_BOLD,
+        "tx": curses.A_BOLD,
+        "bad": curses.A_BOLD,
     }
     if curses.has_colors() and "NO_COLOR" not in os.environ:
         try:
@@ -166,6 +533,10 @@ def interactive(screen, source, interval):
                     ("section", curses.COLOR_CYAN),
                     ("ok", curses.COLOR_GREEN),
                     ("warn", curses.COLOR_YELLOW),
+                    ("rx", curses.COLOR_CYAN),
+                    ("tx", curses.COLOR_MAGENTA),
+                    ("bad", curses.COLOR_RED),
+                    ("strong", curses.COLOR_GREEN),
                 ],
                 1,
             ):
@@ -174,6 +545,9 @@ def interactive(screen, source, interval):
         except curses.error:
             pass
     paused = False
+    details = False
+    charts = False
+    clients = False
     offset = 0
     report = source.read()
     next_update = time.monotonic() + interval
@@ -181,30 +555,43 @@ def interactive(screen, source, interval):
     while True:
         height, width = screen.getmaxyx()
         width = max(1, width - 1)
-        rows = dashboard(report, width)
+        rows = dashboard(report, width, details, charts, clients)
         if error:
             rows.insert(0, ("warn", "Refresh failed · " + error))
         visible = max(0, height - 2)
-        offset = max(0, min(offset, len(rows) - visible))
+        page, offset, page_size, total = viewport(rows, visible, offset)
         screen.erase()
 
         def put(y, text, style):
             try:
-                screen.addstr(y, 0, clip(text, width), styles[style])
+                if text.startswith("│") and text.endswith("│") and width >= 5:
+                    screen.addstr(y, 0, "│", styles["section"])
+                    screen.addstr(y, 1, text[1:-1], styles[style])
+                    screen.addstr(y, width - 1, "│", styles["section"])
+                else:
+                    screen.addstr(y, 0, clip(text, width), styles[style])
             except curses.error:
                 pass  # The terminal may resize between measuring and drawing.
 
-        put(0, title(report["version"], interval, paused).ljust(width), "bar")
-        for y, (style, line) in enumerate(rows[offset : offset + visible], 1):
+        heading = title(report["version"], interval, paused)
+        put(0, split_line(heading, "NETWORK MONITOR  ", width).ljust(width), "bar")
+        for y, (style, line) in enumerate(page, 1):
             put(y, line, style)
         if height > 1:
-            put(
-                height - 1,
-                " q quit   p pause/resume   r refresh   ↑↓ scroll   * selected".ljust(
-                    width
-                ),
-                "bar",
+            keys = " q quit  p " + ("resume" if paused else "pause")
+            keys += "  c " + ("back" if clients else "clients")
+            keys += "  g " + ("back" if charts else "graphs")
+            keys += (
+                "  d "
+                + ("summary" if details and not charts and not clients else "details")
+                + "  r refresh"
             )
+            scroll = (
+                f"↑↓ {offset + 1}–{offset + page_size}/{total} "
+                if page_size < total
+                else "* current route "
+            )
+            put(height - 1, split_line(keys, scroll, width).ljust(width), "bar")
         screen.refresh()
         screen.timeout(
             -1 if paused else max(1, int((next_update - time.monotonic()) * 1000))
@@ -212,6 +599,23 @@ def interactive(screen, source, interval):
         key = screen.getch()
         if key in (ord("q"), ord("Q"), 27):
             return
+        if key == ord("d"):
+            details = charts or clients or not details
+            charts = False
+            clients = False
+            offset = 0
+        if key == ord("c"):
+            clients = not clients
+            charts = False
+            offset = 0
+        if key == ord("g"):
+            charts = not charts
+            clients = False
+            offset = 0
+        if key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
+            offset += page_size if key == curses.KEY_NPAGE else -page_size
+        if key in (curses.KEY_HOME, curses.KEY_END):
+            offset = 0 if key == curses.KEY_HOME else len(rows)
         if key in (ord("p"), ord(" ")):
             paused = not paused
             if not paused:

@@ -1,0 +1,296 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="824" height="560" viewBox="0 0 824 560" font-family="DejaVu Sans Mono,monospace" font-size="16">
+<title>Nexus watch — simulated terminal output</title>
+<rect width="824" height="560" rx="12" fill="#0b1420"/>
+<rect x="16" y="16" width="792" height="22" rx="3" fill="#cee3f4"/>
+<g fill="#091422" transform="translate(17 16)">
+<text x="10" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">NEXUS</text>
+<text x="70" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">0.4.0</text>
+<text x="150" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">LIVE</text>
+<text x="220" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">12:45:08</text>
+<text x="330" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">1s</text>
+<text x="620" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">NETWORK</text>
+<text x="700" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">MONITOR</text>
+</g>
+<g fill="#65d9f7" transform="translate(17 38)">
+<text x="30" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">ROUTER</text>
+<text x="420" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">active</text>
+<text x="500" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="530" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">auto</text>
+<text x="590" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="620" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">Health</text>
+<text x="690" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">2s</text>
+<text x="720" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">ago</text>
+<path stroke="#65d9f7" d="M5 11V22M5 11h5M10 11h10M100 11h10M110 11h10M120 11h10M130 11h10M140 11h10M150 11h10M160 11h10M170 11h10M180 11h10M190 11h10M200 11h10M210 11h10M220 11h10M230 11h10M240 11h10M250 11h10M260 11h10M270 11h10M280 11h10M290 11h10M300 11h10M310 11h10M320 11h10M330 11h10M340 11h10M350 11h10M360 11h10M370 11h10M380 11h10M390 11h10M400 11h10M760 11h10M770 11h10M785 11V22M785 11h-5"/>
+</g>
+<g fill="#85ebae" transform="translate(17 60)">
+<text x="20" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">*</text>
+<text x="40" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">wlan0</text>
+<text x="110" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="140" y="16" textLength="130" lengthAdjust="spacingAndGlyphs">Nexus-Primary</text>
+<text x="290" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="320" y="16" textLength="90" lengthAdjust="spacingAndGlyphs">192.0.2.1</text>
+<text x="730" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">IPv4</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 82)">
+<text x="20" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">↓</text>
+<text x="40" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">RX</text>
+<text x="110" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">8.4</text>
+<text x="150" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<text x="600" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">peak</text>
+<text x="670" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">13.8</text>
+<text x="720" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<path stroke="#65d9f7" d="M5 0V22M227 2v18M572 2v18M785 0V22"/>
+<path d="M230 19v-8h9v8ZM240 19v-4h9v4ZM250 19v-6h9v6ZM260 19v-4h9v4ZM270 19v-2h9v2ZM280 19v-2h9v2ZM290 19v-6h9v6ZM300 19v-6h9v6ZM310 19v-4h9v4ZM320 19v-6h9v6ZM330 19v-6h9v6ZM340 19v-2h9v2ZM350 19v-2h9v2ZM360 19v-2h9v2ZM370 19v-2h9v2ZM380 19v-4h9v4ZM390 19v-2h9v2ZM400 19v-2h9v2ZM410 19v-16h9v16ZM420 19v-8h9v8ZM430 19v-8h9v8ZM440 19v-2h9v2ZM450 19v-2h9v2ZM460 19v-4h9v4ZM470 19v-2h9v2ZM480 19v-4h9v4ZM490 19v-10h9v10ZM500 19v-6h9v6ZM510 19v-4h9v4ZM520 19v-2h9v2ZM530 19v-2h9v2ZM540 19v-2h9v2ZM550 19v-2h9v2ZM560 19v-10h9v10Z"/>
+</g>
+<g fill="#d9a7ff" transform="translate(17 104)">
+<text x="20" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">↑</text>
+<text x="40" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">TX</text>
+<text x="110" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">1.7</text>
+<text x="150" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<text x="600" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">peak</text>
+<text x="680" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">2.9</text>
+<text x="720" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<path stroke="#65d9f7" d="M5 0V22M227 2v18M572 2v18M785 0V22"/>
+<path d="M230 19v-4h9v4ZM240 19v-16h9v16ZM250 19v-12h9v12ZM260 19v-2h9v2ZM270 19v-16h9v16ZM280 19v-2h9v2ZM290 19v-8h9v8ZM300 19v-12h9v12ZM310 19v-8h9v8ZM320 19v-12h9v12ZM330 19v-12h9v12ZM340 19v-14h9v14ZM350 19v-4h9v4ZM360 19v-2h9v2ZM370 19v-6h9v6ZM380 19v-2h9v2ZM390 19v-10h9v10ZM400 19v-14h9v14ZM410 19v-8h9v8ZM420 19v-14h9v14ZM430 19v-12h9v12ZM440 19v-8h9v8ZM450 19v-2h9v2ZM460 19v-12h9v12ZM470 19v-14h9v14ZM480 19v-6h9v6ZM490 19v-4h9v4ZM500 19v-14h9v14ZM510 19v-4h9v4ZM520 19v-10h9v10ZM530 19v-8h9v8ZM540 19v-4h9v4ZM550 19v-2h9v2ZM560 19v-10h9v10Z"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 126)">
+<text x="30" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">WAN</text>
+<text x="610" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">Internet</text>
+<text x="700" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">paths</text>
+<path stroke="#65d9f7" d="M5 0V22M5 11h5M10 11h10M70 11h10M80 11h10M90 11h10M100 11h10M110 11h10M120 11h10M130 11h10M140 11h10M150 11h10M160 11h10M170 11h10M180 11h10M190 11h10M200 11h10M210 11h10M220 11h10M230 11h10M240 11h10M250 11h10M260 11h10M270 11h10M280 11h10M290 11h10M300 11h10M310 11h10M320 11h10M330 11h10M340 11h10M350 11h10M360 11h10M370 11h10M380 11h10M390 11h10M400 11h10M410 11h10M420 11h10M430 11h10M440 11h10M450 11h10M460 11h10M470 11h10M480 11h10M490 11h10M500 11h10M510 11h10M520 11h10M530 11h10M540 11h10M550 11h10M560 11h10M570 11h10M580 11h10M590 11h10M760 11h10M770 11h10M785 0V22M785 11h-5"/>
+</g>
+<g fill="#85ebae" transform="translate(17 148)">
+<text x="20" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">*</text>
+<text x="40" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">home</text>
+<text x="170" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">wlan0</text>
+<text x="280" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">HEALTHY</text>
+<rect x="580" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="590" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="600" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="610" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="620" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<text x="640" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">-55</text>
+<text x="680" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">dBm</text>
+<text x="730" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">Ch</text>
+<text x="760" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">6</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#b8c7da" transform="translate(17 170)">
+<text x="40" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">RTT</text>
+<text x="80" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">18</text>
+<text x="110" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">ms</text>
+<text x="200" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">Loss</text>
+<text x="250" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">0.0%</text>
+<text x="340" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">Jitter</text>
+<text x="410" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="430" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">ms</text>
+<text x="690" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">Score</text>
+<text x="750" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">19</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 192)">
+<text x="40" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">RTT</text>
+<text x="410" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">Loss</text>
+<text x="470" y="16" textLength="280" lengthAdjust="spacingAndGlyphs">····························</text>
+<path stroke="#65d9f7" d="M5 0V22M87 2v18M372 2v18M467 2v18M752 2v18M785 0V22"/>
+<path d="M90 19v-2h9v2ZM100 19v-6h9v6ZM110 19v-6h9v6ZM120 19v-6h9v6ZM130 19v-6h9v6ZM140 19v-2h9v2ZM150 19v-2h9v2ZM160 19v-4h9v4ZM170 19v-4h9v4ZM180 19v-2h9v2ZM190 19v-4h9v4ZM200 19v-4h9v4ZM210 19v-4h9v4ZM220 19v-4h9v4ZM230 19v-4h9v4ZM240 19v-2h9v2ZM250 19v-6h9v6ZM260 19v-2h9v2ZM270 19v-6h9v6ZM280 19v-2h9v2ZM290 19v-2h9v2ZM300 19v-6h9v6ZM310 19v-4h9v4ZM320 19v-6h9v6ZM330 19v-4h9v4ZM340 19v-4h9v4ZM350 19v-4h9v4ZM360 19v-2h9v2Z"/>
+</g>
+<g fill="#85ebae" transform="translate(17 214)">
+<text x="40" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">mobile</text>
+<text x="170" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">nxwan0</text>
+<text x="280" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">HEALTHY</text>
+<text x="380" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">metered</text>
+<rect x="580" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="590" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="600" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="610" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<rect x="620" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<text x="640" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">-64</text>
+<text x="680" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">dBm</text>
+<text x="730" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">Ch</text>
+<text x="760" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">6</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#b8c7da" transform="translate(17 236)">
+<text x="40" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">RTT</text>
+<text x="80" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">67</text>
+<text x="110" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">ms</text>
+<text x="200" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">Loss</text>
+<text x="250" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">8.0%</text>
+<text x="340" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">Jitter</text>
+<text x="410" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">17</text>
+<text x="440" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">ms</text>
+<text x="660" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">Score</text>
+<text x="720" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">109.6</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#ff978c" transform="translate(17 258)">
+<text x="40" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">RTT</text>
+<text x="410" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">Loss</text>
+<text x="480" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">····</text>
+<text x="530" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">···</text>
+<text x="570" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">···</text>
+<text x="610" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">··</text>
+<text x="640" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">··</text>
+<text x="670" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">···</text>
+<path stroke="#65d9f7" d="M5 0V22M87 2v18M372 2v18M467 2v18M752 2v18M785 0V22"/>
+<path d="M90 19v-12h9v12ZM100 19v-14h9v14ZM110 19v-10h9v10ZM120 19v-8h9v8ZM130 19v-6h9v6ZM140 19v-16h9v16ZM150 19v-10h9v10ZM160 19v-8h9v8ZM170 19v-16h9v16ZM180 19v-14h9v14ZM190 19v-6h9v6ZM200 19v-16h9v16ZM210 19v-6h9v6ZM220 19v-10h9v10ZM230 19v-12h9v12ZM240 19v-12h9v12ZM250 19v-8h9v8ZM260 19v-8h9v8ZM270 19v-14h9v14ZM280 19v-8h9v8ZM290 19v-10h9v10ZM300 19v-14h9v14ZM310 19v-8h9v8ZM320 19v-6h9v6ZM330 19v-10h9v10ZM340 19v-10h9v10ZM350 19v-10h9v10ZM360 19v-10h9v10ZM470 19v-2h9v2ZM520 19v-4h9v4ZM560 19v-2h9v2ZM600 19v-2h9v2ZM630 19v-2h9v2ZM660 19v-2h9v2ZM700 19v-2h9v2ZM710 19v-2h9v2ZM720 19v-2h9v2ZM730 19v-2h9v2ZM740 19v-2h9v2Z"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 280)">
+<text x="30" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">LAN</text>
+<text x="70" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="90" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">AP</text>
+<text x="230" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">UP</text>
+<text x="280" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">Nexus</text>
+<text x="360" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">nxap0</text>
+<text x="440" y="16" textLength="120" lengthAdjust="spacingAndGlyphs">10.42.0.1/24</text>
+<text x="590" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">Ch</text>
+<text x="620" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">6</text>
+<text x="660" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">Clients</text>
+<text x="740" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">3</text>
+<path stroke="#65d9f7" d="M5 0V22M5 11h5M10 11h10M120 11h10M130 11h10M140 11h10M150 11h10M160 11h10M170 11h10M180 11h10M190 11h10M200 11h10M210 11h10M760 11h10M770 11h10M785 0V22M785 11h-5"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 302)">
+<text x="30" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">TRAFFIC</text>
+<text x="510" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">Local</text>
+<text x="570" y="16" textLength="90" lengthAdjust="spacingAndGlyphs">interface</text>
+<text x="670" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">counters</text>
+<path stroke="#65d9f7" d="M5 0V22M5 11h5M10 11h10M110 11h10M120 11h10M130 11h10M140 11h10M150 11h10M160 11h10M170 11h10M180 11h10M190 11h10M200 11h10M210 11h10M220 11h10M230 11h10M240 11h10M250 11h10M260 11h10M270 11h10M280 11h10M290 11h10M300 11h10M310 11h10M320 11h10M330 11h10M340 11h10M350 11h10M360 11h10M370 11h10M380 11h10M390 11h10M400 11h10M410 11h10M420 11h10M430 11h10M440 11h10M450 11h10M460 11h10M470 11h10M480 11h10M490 11h10M760 11h10M770 11h10M785 0V22M785 11h-5"/>
+</g>
+<g fill="#b8c7da" transform="translate(17 324)">
+<text x="40" y="16" textLength="90" lengthAdjust="spacingAndGlyphs">Interface</text>
+<text x="200" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">RX/s</text>
+<text x="310" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">TX/s</text>
+<text x="370" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">IPv4</text>
+<text x="580" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">RX</text>
+<text x="610" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">total</text>
+<text x="690" y="16" textLength="20" lengthAdjust="spacingAndGlyphs">TX</text>
+<text x="720" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">total</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#85ebae" transform="translate(17 346)">
+<text x="20" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">*</text>
+<text x="40" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">wlan0</text>
+<text x="170" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">8.4</text>
+<text x="210" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="280" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">1.7</text>
+<text x="320" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="370" y="16" textLength="130" lengthAdjust="spacingAndGlyphs">192.0.2.12/24</text>
+<text x="590" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">5.7</text>
+<text x="630" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">GiB</text>
+<text x="700" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">1.3</text>
+<text x="740" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">GiB</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#d6dfed" transform="translate(17 368)">
+<text x="40" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">nxap0</text>
+<text x="170" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">1.1</text>
+<text x="210" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="280" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">7.8</text>
+<text x="320" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="370" y="16" textLength="120" lengthAdjust="spacingAndGlyphs">10.42.0.1/24</text>
+<text x="570" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">850.0</text>
+<text x="630" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="700" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">4.1</text>
+<text x="740" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">GiB</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#d6dfed" transform="translate(17 390)">
+<text x="40" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">nxwan0</text>
+<text x="210" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="230" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">B</text>
+<text x="320" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="340" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">B</text>
+<text x="370" y="16" textLength="150" lengthAdjust="spacingAndGlyphs">198.51.100.6/24</text>
+<text x="580" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">72.0</text>
+<text x="630" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<text x="690" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">17.0</text>
+<text x="740" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">MiB</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<rect x="16" y="412" width="792" height="22" rx="3" fill="#cee3f4"/>
+<g fill="#091422" transform="translate(17 412)">
+<text x="20" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">CLIENTS</text>
+<text x="110" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">IPv4</text>
+<text x="280" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">Signal</text>
+<text x="440" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">↓</text>
+<text x="460" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">Download</text>
+<text x="590" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">↑</text>
+<text x="610" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">Upload</text>
+<text x="680" y="16" textLength="90" lengthAdjust="spacingAndGlyphs">Connected</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#d6dfed" transform="translate(17 434)">
+<text x="20" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">4A:BC:01</text>
+<text x="110" y="16" textLength="100" lengthAdjust="spacingAndGlyphs">10.42.0.11</text>
+<rect x="280" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="290" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="300" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="310" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="320" y="6" width="8" height="11" rx="1" opacity="1"/>
+<text x="340" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">-44</text>
+<text x="380" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">dBm</text>
+<text x="450" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">5.5</text>
+<text x="490" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<text x="560" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">819.2</text>
+<text x="620" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">KiB/s</text>
+<text x="690" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">01:55:10</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#d6dfed" transform="translate(17 456)">
+<text x="20" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">72:DF:02</text>
+<text x="110" y="16" textLength="100" lengthAdjust="spacingAndGlyphs">10.42.0.12</text>
+<rect x="280" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="290" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="300" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="310" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<rect x="320" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<text x="340" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">-61</text>
+<text x="380" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">dBm</text>
+<text x="450" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">2.1</text>
+<text x="490" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">MiB/s</text>
+<text x="560" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">204.8</text>
+<text x="620" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">KiB/s</text>
+<text x="690" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">01:13:20</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#d6dfed" transform="translate(17 478)">
+<text x="20" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">A1:BE:03</text>
+<text x="110" y="16" textLength="100" lengthAdjust="spacingAndGlyphs">10.42.0.13</text>
+<rect x="280" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="290" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="300" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="310" y="6" width="8" height="11" rx="1" opacity="1"/>
+<rect x="320" y="6" width="8" height="11" rx="1" opacity="0.25"/>
+<text x="340" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">-51</text>
+<text x="380" y="16" textLength="30" lengthAdjust="spacingAndGlyphs">dBm</text>
+<text x="430" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">204.8</text>
+<text x="490" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">KiB/s</text>
+<text x="560" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">102.4</text>
+<text x="620" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">KiB/s</text>
+<text x="690" y="16" textLength="80" lengthAdjust="spacingAndGlyphs">00:31:30</text>
+<path stroke="#65d9f7" d="M5 0V22M785 0V22"/>
+</g>
+<g fill="#65d9f7" transform="translate(17 500)">
+<path stroke="#65d9f7" d="M5 0V11M5 11h5M10 11h10M20 11h10M30 11h10M40 11h10M50 11h10M60 11h10M70 11h10M80 11h10M90 11h10M100 11h10M110 11h10M120 11h10M130 11h10M140 11h10M150 11h10M160 11h10M170 11h10M180 11h10M190 11h10M200 11h10M210 11h10M220 11h10M230 11h10M240 11h10M250 11h10M260 11h10M270 11h10M280 11h10M290 11h10M300 11h10M310 11h10M320 11h10M330 11h10M340 11h10M350 11h10M360 11h10M370 11h10M380 11h10M390 11h10M400 11h10M410 11h10M420 11h10M430 11h10M440 11h10M450 11h10M460 11h10M470 11h10M480 11h10M490 11h10M500 11h10M510 11h10M520 11h10M530 11h10M540 11h10M550 11h10M560 11h10M570 11h10M580 11h10M590 11h10M600 11h10M610 11h10M620 11h10M630 11h10M640 11h10M650 11h10M660 11h10M670 11h10M680 11h10M690 11h10M700 11h10M710 11h10M720 11h10M730 11h10M740 11h10M750 11h10M760 11h10M770 11h10M785 0V11M785 11h-5"/>
+</g>
+<rect x="16" y="522" width="792" height="22" rx="3" fill="#cee3f4"/>
+<g fill="#091422" transform="translate(17 522)">
+<text x="10" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">q</text>
+<text x="30" y="16" textLength="40" lengthAdjust="spacingAndGlyphs">quit</text>
+<text x="90" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">p</text>
+<text x="110" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">pause</text>
+<text x="180" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">c</text>
+<text x="200" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">clients</text>
+<text x="290" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">g</text>
+<text x="310" y="16" textLength="60" lengthAdjust="spacingAndGlyphs">graphs</text>
+<text x="390" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">d</text>
+<text x="410" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">details</text>
+<text x="500" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">r</text>
+<text x="520" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">refresh</text>
+<text x="630" y="16" textLength="10" lengthAdjust="spacingAndGlyphs">*</text>
+<text x="650" y="16" textLength="70" lengthAdjust="spacingAndGlyphs">current</text>
+<text x="730" y="16" textLength="50" lengthAdjust="spacingAndGlyphs">route</text>
+</g>
+</svg>

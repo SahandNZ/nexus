@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from support import Isolated
 
 from nexus import cli
-from nexus.cli.dashboard import clip, dashboard, interactive
+from nexus.cli.dashboard import cells, clip, dashboard, interactive, spark, viewport
 from nexus.services.traffic import Traffic, counters, rates
 
 
@@ -129,6 +129,206 @@ class WatchTests(Isolated):
             self.assertEqual(out.getvalue().count("NEXUS test"), expected)
             self.assertNotIn("\x1b", out.getvalue())
         delay.assert_called_once_with(0.5)
+
+    def test_chart_history_tracks_route_and_interface_identity(self):
+        source = self.source()
+        first = source.read()
+        for _ in range(100):
+            latest = source.read()
+        self.assertEqual(first["history"], [(None, None)])
+        self.assertEqual(len(latest["history"]), 96)
+        self.assertEqual(latest["history"][-1], (0, 0))
+        self.assertEqual(spark([None, 0, 1, 8], 4), " ·▁█")
+        self.assertEqual(spark([99, 1], 1), "█")
+        self.data["path"] = "1.1.1.1 dev eth0"
+        self.assertEqual(source.read()["history"], [(0, 0)])
+        source.previous["eth0"] = (80, 0, 0)
+        self.assertEqual(source.read()["history"], [(None, None)])
+        self.data["path"] = ""
+        self.assertEqual(source.read()["history"], [])
+
+    def test_route_and_saved_health_stay_distinct(self):
+        report = self.source().read()
+        report["links"][0]["profile"] = "Other界\x1b[2J"
+        report["uplinks"] = {
+            "home": dict(interface="wlan0", enabled=True, connected=False)
+        }
+        report["decision"] = report["last_failover"] = "selection suspended"
+        for width in (18, 45, 79, 100, 120):
+            rows = dashboard(report, width, False)
+            self.assertTrue(all(cells(line) == width for _, line in rows))
+        text = "\n".join(line for _, line in dashboard(report, 79, False))
+        for value in ("* wlan0  /  Other界", "OFFLINE", "RX total", "sampling"):
+            self.assertIn(value, text)
+        self.assertNotIn("* home", text)
+        self.assertNotIn("\x1b", text)
+        self.assertEqual(text.count("selection suspended"), 1)
+
+    def test_health_charts_share_scale_and_skip_duplicate_checks(self):
+        source = self.source()
+        link = dict(
+            interface="wlan0",
+            enabled=True,
+            connected=True,
+            healthy=True,
+            latency_ms=30,
+            loss=0,
+            variation_ms=1,
+        )
+        self.data.update(
+            last_check=1,
+            uplinks={
+                "home": link,
+                "backup": dict(
+                    link, interface="wlan1", latency_ms=163, loss=0.25, signal_dbm=-65
+                ),
+            },
+        )
+        source.read()
+        report = source.read()
+        self.assertEqual(report["quality"]["home"], [(30, 0, 1, None)])
+        self.data["last_check"] = 2
+        link.update(latency_ms=None, loss=1, healthy=False)
+        report = source.read()
+        self.assertEqual(
+            report["quality"]["home"], [(30, 0, 1, None), (None, 1, 1, None)]
+        )
+        for width in (34, 45, 79, 120):
+            rows = dashboard(report, width, charts=True)
+            self.assertTrue(all(cells(line) == width for _, line in rows))
+        text = "\n".join(line for _, line in rows)
+        self.assertEqual(text.count("0–200 ms"), 2)
+        self.assertIn("Loss  100.0%", text)
+        self.assertIn("Signal  -65 dBm", text)
+        self.assertIn("Jitter  1 ms", text)
+        self.assertLessEqual(len(rows) + 2, 24)
+        self.assertIn("·█", text)
+        self.assertIn("FAILED", text)
+        self.assertNotIn("Local interface counters", text)
+        self.assertIn("Local interface counters", str(dashboard(report, 79)))
+
+    def test_interface_bars_compare_both_directions_with_one_peak(self):
+        report = self.source().read()
+        report["traffic"][0].update(rx=1024, tx=512)
+        report["traffic"][1].update(rx=0, tx=None)
+        lines = [line for _, line in dashboard(report, 120)]
+        self.assertTrue(all(cells(line) == 120 for line in lines))
+        self.assertIn("1.0 KiB ██████████", lines[-3])
+        self.assertIn("512 B █████░░░░░", lines[-3])
+        self.assertIn("0 B ░░░░░░░░░░", lines[-2])
+        self.assertNotIn("░", str(dashboard(report, 79)))
+
+    def test_client_list_matches_associations_and_tracks_client_direction(self):
+        source = self.source()
+        self.data["ap"] = dict(
+            interface="nxap0", connected=True, gateway="10.42.0.1/24"
+        )
+        self.data["links"].append(dict(device="nxap0", ipv4="10.42.0.1/24"))
+        self.mock("nexus.services.traffic.time.monotonic", side_effect=[1, 3, 5, 7])
+        mac = "02:00:00:0a:ab:01"
+
+        def dump(t, rx, tx):
+            return f"""Station {mac} (on nxap0)
+ signal: -54 [-50, -55] dBm
+ rx bytes: {rx}
+ tx bytes: {tx}
+ connected time: {t} seconds
+Station 02:00:00:0a:ab:02 (on nxap0)
+Station 02:00:00:0a:ab:03 (on nxap0)
+Station 02:00:00:0a:ab:04 (on nxap0)
+ associated: no"""
+
+        self.mock(
+            "nexus.network.access_point.run",
+            side_effect=[dump(60, 0, 100), dump(62, 200, 500), dump(1, 300, 700), ""],
+        )
+        self.mock(
+            "nexus.network.lan.run",
+            return_value=json.dumps(
+                [
+                    dict(dst="10.42.0.7", lladdr=mac, state=["STALE"]),
+                    dict(dst="10.42.0.8", lladdr=mac, state=["REACHABLE"]),
+                    dict(dst="10.42.0.9", lladdr="02:00:00:0a:ab:04", state=["STALE"]),
+                ]
+            ),
+        )
+        self.assertIsNone(source.read()["clients"][0]["up"])
+        report = source.read()
+        self.assertEqual(len(report["clients"]), 3)
+        self.assertNotIn(mac, str(report))
+        short = str(dashboard(report, 79, False))
+        self.assertLess(short.index("TRAFFIC"), short.index("CLIENTS"))
+        self.assertIn("0A:AB:03", short)
+        self.assertIn("↓ Download", short)
+        self.assertIn("↑ Upload", short)
+        self.assertIn("00:01:02", short)
+        self.assertIn("0A:AB:03", dashboard(report, 79, False)[-2][1])
+        text = str(dashboard(report, 79, clients=True))
+        for value in (
+            "0A:AB:03",
+            "10.42.0.8",
+            "00:01:02",
+            "-54 dBm",
+            "200 B/s",
+            "100 B/s",
+        ):
+            self.assertIn(value, text)
+        self.assertNotIn("10.42.0.9", text)
+        self.assertEqual(report["clients"][0]["down"], 200)
+        self.assertIsNone(source.read()["clients"][0]["down"])
+        self.assertIn(
+            "No Wi-Fi clients", str(dashboard(source.read(), 79, clients=True))
+        )
+
+    def test_client_scrolling_preserves_header_and_bottom_border(self):
+        rows = [
+            ("section", "traffic"),
+            ("bar", "CLIENTS"),
+            *(("normal", str(i)) for i in range(5)),
+            ("section", "bottom"),
+        ]
+        page, offset, count, total = viewport(rows, 5, 100)
+        self.assertEqual((offset, count, total), (3, 2, 5))
+        self.assertEqual(page, rows[:2] + rows[-3:])
+        self.assertEqual(viewport(rows, 10, 3)[0], rows)
+        self.assertEqual(viewport(rows, 2, 2)[0], rows[2:4])
+
+    def test_client_access_unavailable_keeps_dashboard(self):
+        self.data["ap"] = dict(
+            interface="nxap0", connected=True, gateway="10.42.0.1/24", client_count=1
+        )
+        self.data["links"].append(dict(device="nxap0", ipv4="10.42.0.1/24"))
+        self.mock("nexus.network.access_point.run", side_effect=PermissionError())
+        report = self.source().read()
+        self.assertIn("Clients 1", str(dashboard(report, 79)))
+        self.assertIn("unavailable", str(dashboard(report, 79, clients=True)))
+
+    def test_details_and_resize_do_not_collect_more_samples(self):
+        source = Mock()
+        source.read.return_value = self.source().read()
+        screen = Mock()
+        screen.getmaxyx.side_effect = [
+            (24, 80),
+            (24, 80),
+            (24, 80),
+            (24, 120),
+            (8, 40),
+            (8, 40),
+        ]
+        screen.getch.side_effect = [
+            ord("c"),
+            ord("g"),
+            ord("d"),
+            curses.KEY_END,
+            curses.KEY_HOME,
+            ord("q"),
+        ]
+        with patch("curses.curs_set"), patch("curses.has_colors", return_value=False):
+            interactive(screen, source, 300)
+        self.assertIn("Route   1.1.1.1", str(screen.addstr.call_args_list))
+        self.assertIn("Newest samples", str(screen.addstr.call_args_list))
+        self.assertIn("CLIENTS", str(screen.addstr.call_args_list))
+        source.read.assert_called_once()
 
     def test_invalid_arguments(self):
         parser = cli.parser()

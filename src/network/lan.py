@@ -54,11 +54,15 @@ def clients(c: Config) -> list[dict]:
     a = c.ap
     if active(a.interface) != a.uuid:
         return []
-    local = gateway(a.gateway)
-    rows = json.loads(run("ip", "-j", "-4", "neigh", "show", "dev", a.interface))
+    return neighbors(a.interface, a.gateway)
+
+
+def neighbors(dev, address):
+    local = gateway(address)
+    rows = json.loads(run("ip", "-j", "-4", "neigh", "show", "dev", dev))
     result = []
     for row in rows:
-        if row.get("dev", a.interface) != a.interface:
+        if row.get("dev", dev) != dev:
             continue
         ip = _client_ip(row.get("dst"), local)
         mac = row.get("lladdr") or ""

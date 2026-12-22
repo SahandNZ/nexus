@@ -10,12 +10,27 @@ Run `nexus watch` in a terminal for a read-only view, including over SSH. Before
 
 | Key | Action |
 | --- | --- |
+| `c` | Show all associated Wi-Fi clients or return to the dashboard |
+| `g` | Toggle expanded traffic, RTT, loss, jitter and signal graphs |
+| `d` | Toggle the full route, policy, last switch, gateway, metric and radio frequency |
 | `p` or space | Pause or resume the display. The service keeps running. |
 | `r` | Refresh once, even while paused |
 | ↑ / ↓ | Scroll in a short terminal |
+| Page Up / Page Down | Move one screen |
+| Home / End | Jump to the top or bottom |
 | `q` or Esc | Exit and restore the terminal |
 
-The star marks the interface in the current IPv4 route lookup. RX/s and TX/s are bytes per second averaged between local readings. The first sample and reset counters show a dash until another sample is available. A wider terminal also shows cumulative byte counts. These totals include local traffic and can count the same forwarded packets on multiple interfaces.
+**Route and WAN health.** The star marks the interface in the current IPv4 route lookup. The router panel shows its live NetworkManager profile. The WAN panel uses the latest service sample. If the interface is carrying traffic while `home` is offline, check the sample age and compare the active profile with the one registered during setup. A different profile on the same interface can suspend automatic route selection. Press `d` for the policy and default route metrics.
+
+**Reading the charts.** RX and TX show bytes per second averaged between local readings on the selected interface. Each refresh adds a column at the right. Each direction scales independently to its own visible peak. A dot means zero traffic and a blank means no sample. The first reading and counter resets need another sample before a rate is available. The charts keep up to 96 readings in memory and reset when the route moves to another interface.
+
+**Comparing WANs.** Press `g` to expand the graphs, then press it again to return. RTT and jitter share a vertical scale across WANs, starting at 0 and extending to at least 100 ms. Packet loss always uses 0–100%. Signal bars grow taller as reception improves, from −100 to −30 dBm. Each new service timestamp adds one observation of the rolling health metrics. Changing the display interval won't generate extra pings. The graphs start empty each time you launch the monitor.
+
+**Wi-Fi clients.** The CLIENTS table follows the interface counters and lists one station per row. Use the arrow keys to scroll. The charts and column headings stay in place when space permits. Press `c` to focus on the list and see totals even on smaller screens. Each row starts with the last three MAC bytes and the IPv4 address from the local neighbor cache when known. A station can appear before its address is known. Only stations reported by `iw` appear. A stale neighbor entry alone cannot add a client.
+
+The arrows show traffic from each client's perspective. ↓ measures bytes sent to the client and ↑ measures bytes received from it. Rates need two samples. Connection time and totals come from the Wi-Fi driver. A dash marks unavailable data. If station access is restricted, the overview retains the service's client count. Plain snapshots include the full list when available. Redact client details before sharing output.
+
+**Interface totals.** A wider terminal adds IPv4 addresses, cumulative byte counts and NetworkManager profile names as space allows. In wide terminals, the longest RX or TX bar represents the highest current rate across all interfaces. These counters include local traffic and can count the same forwarded packets on multiple interfaces. They measure actual use, not available bandwidth.
 
 The default refresh interval is two seconds. Use `-n` or `--interval` with 0.5 to 300 seconds. This changes only the display. Check the health sample age for stale measurements. Watching sends no additional probes.
 

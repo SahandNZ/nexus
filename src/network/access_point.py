@@ -47,18 +47,34 @@ def reconcile_ap(c, restart=False):
     )
 
 
+def stations(dev):
+    raw = run("iw", "dev", dev, "station", "dump")
+    result = []
+    for block in re.split(r"(?m)^Station ", raw)[1:]:
+        mac = re.match(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b", block, re.I)
+        if not mac or re.search(r"(?m)^\s*associated:\s*no\b", block):
+            continue
+        stats = dict(
+            re.findall(
+                r"(?m)^\s*(signal|rx bytes|tx bytes|connected time):\s*(-?\d+)", block
+            )
+        )
+        result.append(
+            {
+                "mac": mac[0].lower(),
+                **{name: int(value) for name, value in stats.items()},
+            }
+        )
+    return result
+
+
 def clients(c):
     a = c.ap
     if active(a.interface) != a.uuid:
         return []
-    raw = run("iw", "dev", a.interface, "station", "dump")
-    result = []
-    for block in re.split(r"(?m)^Station ", raw)[1:]:
-        signal = re.search(r"signal:\s*(-?\d+)", block)
-        result.append(
-            {"mac": block.split()[0], "signal_dbm": int(signal[1]) if signal else None}
-        )
-    return result
+    return [
+        {"mac": s["mac"], "signal_dbm": s.get("signal")} for s in stations(a.interface)
+    ]
 
 
 def status(c):
