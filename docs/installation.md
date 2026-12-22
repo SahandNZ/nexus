@@ -25,6 +25,14 @@ nexus install --dry-run --ssid "Lab network" --gateway 10.79.0.1/24 --ap-interfa
 
 Select a free subnet. Existing routes, including container networks, can overlap. Radio and regulatory support still have to be verified by actual association.
 
+For a phone backup, turn on its hotspot and check the exact, case-sensitive SSID before setup.
+
+```bash
+nexus install --mobile "Phone Hotspot" --dry-run
+```
+
+This compares the hotspot with NetworkManager's cached scan results. A channel mismatch prevents simultaneous use on a single-channel radio. The check can also warn about capitalization differences or an absent phone. You can still save a backup for later. Only a real connection verifies the password and forwarding.
+
 ## Verify a new installation
 
 ```bash

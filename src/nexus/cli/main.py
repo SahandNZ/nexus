@@ -42,7 +42,7 @@ def main(argv=None):
             logging.basicConfig(level=logging.DEBUG)
         if args.risk and not args.dry_run:
             local_access(args.risk, snapshot().get("ap", {}).get("interface"))
-        if args.privileged:
+        if args.privileged and not (args.action == "install" and args.dry_run):
             if os.geteuid():
                 if Path(sys.argv[0]).resolve() != BIN:
                     raise RuntimeError(

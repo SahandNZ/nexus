@@ -2,6 +2,7 @@
 
 ## 0.2.0 (unreleased)
 
+- Added `nexus watch` for interactive monitoring and plain snapshots. Both the dashboard and `nexus install --dry-run` work without sudo.
 - Organized the CLI into `wan`, `lan`, `wifi` and `config` with one module per command. Earlier group names are no longer accepted. See [migration](docs/migration.md#updating-cli-scripts).
 - Added LAN gateway updates, IPv4 neighbor inspection and interface-scoped DHCP lease reporting. Existing configuration keys and JSON fields remain compatible.
 - Added typed settings, directory locking, schema migration and reversible profile changes.

@@ -9,6 +9,7 @@
 | First installation on a Linux host | [Requirements, setup and removal](installation.md) |
 | Existing Nexus service or scripts | [Command changes, upgrades and rollback](migration.md) |
 | A working router to manage | [WAN, LAN and Wi-Fi walkthrough](networking.md) |
+| Live routes, traffic and signal quality | [Dashboard controls and examples](networking.md#live-dashboard) |
 | A client connects but cannot browse | [Troubleshooting by symptom](troubleshooting.md) |
 | A script needs structured output | [JSON and exit codes](commands.md#automation) |
 

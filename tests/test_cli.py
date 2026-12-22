@@ -17,7 +17,7 @@ class CliTests(Isolated):
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
             patch.dict(os.environ, SSH_CONNECTION=""),
-            patch("nexus.cli.main.os.geteuid", return_value=0),
+            patch("os.geteuid", return_value=0),
         ):
             result = cli.main(list(args))
         return result, out.getvalue(), err.getvalue()
@@ -27,7 +27,7 @@ class CliTests(Isolated):
         args = [(name,) for name in COMMANDS] + [
             (group, name) for group, (_, names) in GROUPS.items() for name in names
         ]
-        self.assertEqual(len(args), 34)
+        self.assertEqual(len(args), 35)
         for a in args:
             with self.subTest(command=a):
                 out = io.StringIO()
@@ -93,7 +93,7 @@ class CliTests(Isolated):
     def test_lan_gateway_apply_and_ssh_guard(self):
         update = self.mock("nexus.cli.commands.lan.gateway.update")
         with patch(
-            "nexus.cli.main.local_access", side_effect=RuntimeError("Unsafe over SSH")
+            "nexus.network.access.ingress", side_effect=RuntimeError("Unsafe over SSH")
         ):
             code, out, err = self.invoke("lan", "gateway", "10.20.0.1/24")
             self.assertEqual((code, out), (1, ""))

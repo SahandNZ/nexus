@@ -19,6 +19,7 @@ The system CLI requests sudo when required. Run disruptive operations from a loc
 | Invocation | Effect |
 | --- | --- |
 | `nexus status [--json]` | Show version, systemd status, boot state, links, route lookup and the last daemon snapshot. |
+| `nexus watch [-n SECONDS] [--once or --count N]` | Follow the current IPv4 path, interface traffic, router health and Wi-Fi clients. Runs without sudo. See [dashboard controls](networking.md#live-dashboard). |
 | `nexus doctor` | Report dependencies, radio devices and advertised combinations. Missing tools yield exit 1. |
 | `nexus version` | Print the same version as `nexus --version`. |
 | `nexus install [--dry-run]` | Check prerequisites and provision the router. Confirm with `INSTALL` for real changes. |

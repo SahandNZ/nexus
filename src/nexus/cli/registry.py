@@ -7,6 +7,7 @@ COMMANDS = (
     "install",
     "uninstall",
     "status",
+    "watch",
     "start",
     "stop",
     "restart",

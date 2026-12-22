@@ -2,7 +2,30 @@
 
 [Documentation](README.md) · [Command reference](commands.md) · [Settings](configuration.md)
 
-Nexus separates the internet connection, the private IP network and the wireless access point. Start with `nexus status` for an overview, then inspect the relevant group. All examples assume the [system CLI and router service](installation.md) are installed.
+Nexus separates the internet connection, the private IP network and the wireless access point. Start with `nexus status` for an overview, then inspect the relevant group. The WAN, LAN and Wi-Fi examples assume the [system CLI and router service](installation.md) are installed.
+
+## Live dashboard
+
+Run `nexus watch` in a terminal for a read-only view, including over SSH. Before router setup you can already see IPv4 routes and traffic. Once the service publishes health samples you also see the routing mode, last decision, WAN quality, radio signal, private gateway and associated client count.
+
+| Key | Action |
+| --- | --- |
+| `p` or space | Pause or resume the display. The service keeps running. |
+| `r` | Refresh once, even while paused |
+| ↑ / ↓ | Scroll in a short terminal |
+| `q` or Esc | Exit and restore the terminal |
+
+The star marks the interface in the current IPv4 route lookup. RX/s and TX/s are bytes per second averaged between local readings. The first sample and reset counters show a dash until another sample is available. A wider terminal also shows cumulative byte counts. These totals include local traffic and can count the same forwarded packets on multiple interfaces.
+
+The default refresh interval is two seconds. Use `-n` or `--interval` with 0.5 to 300 seconds. This changes only the display. Check the health sample age for stale measurements. Watching sends no additional probes.
+
+```bash
+nexus watch -n 1
+nexus watch --once
+nexus watch --count 3 --interval 2
+```
+
+Without an interactive terminal the command prints one plain snapshot by default. Use `--count` to capture several, or `nexus status --json` for automation. Set `NO_COLOR=1` to disable terminal colors.
 
 ## WAN
 

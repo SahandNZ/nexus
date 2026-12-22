@@ -52,8 +52,8 @@ class Isolated(unittest.TestCase):
         self.mock("nexus.network.profiles.KEYS", self.tmp)
         self.mock("nexus.network.interfaces.HEALTH", self.tmp / "health.json")
         self.mock("nexus.services.status.HEALTH", self.tmp / "health.json")
-        self.mock("nexus.cli.main.os.umask")
-        self.mock("nexus.cli.main.os.geteuid", return_value=os.getuid())
+        self.mock("os.umask")
+        self.mock("os.geteuid", return_value=os.getuid())
         self.mock("nexus.services.switching.running", return_value=True)
         state.save(self.st)
 

@@ -11,6 +11,7 @@ Turn a Linux machine into a private Wi-Fi router. Share a home connection, keep 
 | I want to… | Start here | What it controls |
 | --- | --- | --- |
 | Check the whole router | `nexus status` | Service, boot state, selected path, Wi-Fi and recent measurements |
+| Monitor live traffic | [`nexus watch`](docs/networking.md#live-dashboard) | Current route, transfer rates, WAN quality and Wi-Fi clients |
 | Choose an internet connection | [`nexus wan`](docs/networking.md#wan) | Saved profiles, link tests, priorities and failover |
 | Inspect the private network | [`nexus lan`](docs/networking.md#lan) | IPv4 gateway, subnet, neighbors and DHCP leases |
 | Manage the wireless network clients join | [`nexus wifi`](docs/networking.md#wi-fi) | Access point, connected stations and password |
@@ -68,6 +69,15 @@ nexus lan status
 The installer enables `nexus-router.service` at boot. The CLI requests sudo when needed. See [installation options](docs/installation.md) for custom interfaces, SSIDs and subnets.
 
 ## Everyday tasks
+
+### Watch the network
+
+Run `nexus watch` to follow live traffic without sudo. Press `p` to pause, `r` to refresh or `q` to quit. The display includes host routes and counters before router setup. WAN health and client counts appear after the service starts.
+
+```bash
+nexus watch -n 1
+nexus watch --count 3
+```
 
 ### Use a phone as backup
 

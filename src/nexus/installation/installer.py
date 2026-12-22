@@ -12,7 +12,7 @@ from ..core import state
 from ..core.config import State, gateway, interface, require, ssid
 from ..network import profiles
 from ..network.interfaces import index
-from ..network.wireless import capability
+from ..network.wireless import capability, scan
 from ..system import (
     AP,
     BIN,
@@ -277,6 +277,20 @@ def uninstall(dry_run):
         restore(st)
 
 
+def check_hotspot(plan, phone):
+    """Give non-blocking feedback. A saved backup may currently be away."""
+    networks = scan(plan["primary"])
+    if phone not in networks:
+        if any(name.casefold() == phone.casefold() for name in networks):
+            print("Hotspot name differs in capitalization. SSIDs are case-sensitive.")
+        else:
+            print("Hotspot absent from cached results on supported channels.")
+    elif any(radio[1] == plan["fallback"] for radio, _ in networks[phone]):
+        print(f"Hotspot seen on the primary channel ({plan['fallback']}).")
+    else:
+        print("Hotspot channel mismatch. Align channels or use another adapter.")
+
+
 def install(args):
     c = plan(args)
     print("Primary:", c["primary"], "  AP:", c["ssid"], "  Gateway:", c["gateway"])
@@ -288,6 +302,8 @@ def install(args):
     if args.mobile:
         require(ssid(args.mobile) != c["ssid"], "Use different AP and mobile names.")
     if args.dry_run:
+        if args.mobile:
+            check_hotspot(c, args.mobile)
         print("Preflight only. No configuration written.")
         return
     require(
@@ -307,6 +323,7 @@ def install(args):
     if phone:
         c["phone"] = ssid(phone)
         require(phone != c["ssid"], "Use different AP and mobile names.")
+        check_hotspot(c, phone)
         c[MOBILE] = str(uuid.uuid4())
     print("AP restart interrupts local clients. Mobile preference may consume data.")
     if args.release_p2p:

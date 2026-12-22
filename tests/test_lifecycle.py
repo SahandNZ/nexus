@@ -1,4 +1,5 @@
 import io
+import sys
 
 from support import Isolated, uid
 
@@ -112,6 +113,27 @@ class LifecycleTests(Isolated):
     def test_dry_run(self):
         self.args.dry_run = True
         install.install(self.args)
+        self.assertFalse(self.calls)
+        self.assertFalse(install.DIR.exists())
+
+    def test_preview_checks_channel_and_case_without_requiring_hotspot(self):
+        self.args.dry_run = True
+        self.plan["fallback"] = 6
+        self.mock(
+            "nexus.installation.installer.scan",
+            return_value={"Phone": [(("bg", 6), 75)], "Other": [(("bg", 11), 60)]},
+        )
+        for name, expected in (
+            ("Phone", "primary channel (6)"),
+            ("phone", "case-sensitive"),
+            ("Other", "channel mismatch"),
+            ("Unknown", "absent"),
+        ):
+            self.args.mobile = name
+            sys.stdout.seek(0)
+            sys.stdout.truncate()
+            install.install(self.args)
+            self.assertIn(expected, sys.stdout.getvalue())
         self.assertFalse(self.calls)
         self.assertFalse(install.DIR.exists())
 
