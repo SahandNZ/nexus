@@ -3,8 +3,8 @@
 nexus_install() (
     set -euo pipefail
     umask 077
-    revision=50fdca2cb32fefc2eb815399382b9ae4212ec32e
-    sha256=6fa123d35b9ec1529215d7d9b8f6722ac08260828933061a0875b2494cc948a7
+    revision=fed768fcf366ccf04b264a4d690b0e77a693ff3d
+    sha256=fb189d6495fb9c0dab462997771ee4ab019448cf779ee8b096d8e7428189c4bc
     mode=install
     usage='Usage: bash install.sh [--dry-run]
 Install /usr/local/bin/nexus on Linux. No network settings are changed.
@@ -79,7 +79,8 @@ with tempfile.TemporaryDirectory(prefix="nexus-build-", dir="/tmp") as tmp:
     subprocess.run(build, check=True, stdout=subprocess.DEVNULL)
     cli = [*python, root / "dist/nexus"]
     version = subprocess.check_output([*cli, "--version"], text=True).strip()
-    subprocess.run([*cli, "watch", "--help"], check=True, stdout=subprocess.DEVNULL)
+    for command in (["watch"], ["ap", "password", "reset"], ["ap", "password", "show"]):
+        subprocess.run([*cli, *command, "--help"], check=True, stdout=subprocess.DEVNULL)
     print(f"Verified Nexus {version}.", flush=True)
     if mode == "install":
         os.umask(0o022)  # A newly created /usr/local/bin must be traversable.
