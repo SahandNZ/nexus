@@ -2,13 +2,17 @@ import contextlib
 import io
 import json
 import os
+from importlib import import_module
 from unittest.mock import patch
 
 from support import Isolated
 
 from nexus import cli
 from nexus.cli.registry import COMMANDS, GROUPS
-from nexus.services import settings
+from nexus.services import settings, status
+
+# The package also exports a function called main. Resolve the module explicitly.
+cli_main = import_module("nexus.cli.main")
 
 
 class CliTests(Isolated):
@@ -19,7 +23,7 @@ class CliTests(Isolated):
             contextlib.redirect_stderr(err),
             patch.dict(os.environ, SSH_CONNECTION=""),
             # Simulate elevation for dispatch only. Temporary files belong to the test user.
-            patch("nexus.cli.main.os", wraps=os) as cli_os,
+            patch.object(cli_main, "os", wraps=os) as cli_os,
         ):
             cli_os.geteuid.return_value = 0
             result = cli.main(list(args))
@@ -29,15 +33,19 @@ class CliTests(Isolated):
         self.mock("nexus.network.access.ingress", return_value="labap")
         self.mock("time.time", return_value=1000)
         action = self.mock("nexus.cli.commands.wan.auto.auto")
-        snapshot = self.mock("nexus.cli.main.snapshot")
         for timestamp, connected, code in (
             (1, True, 1),
             (1001, True, 1),
             (990, False, 1),
             (990, True, 0),
         ):
-            snapshot.return_value = dict(
-                timestamp=timestamp, ap=dict(interface="labap", connected=connected)
+            status.HEALTH.write_text(
+                json.dumps(
+                    {
+                        "timestamp": timestamp,
+                        "ap": {"interface": "labap", "connected": connected},
+                    }
+                )
             )
             with self.subTest(timestamp=timestamp, connected=connected):
                 self.assertEqual(self.invoke("router", "wan", "auto")[0], code)

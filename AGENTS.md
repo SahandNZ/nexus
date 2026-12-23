@@ -1,6 +1,6 @@
 # Working on Nexus
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the router. Reproduce a failure with synthetic data, search all consumers and sibling commands for the same assumption, then fix it and rerun the affected tests. Keep host networking and credentials out of tests. Set fixture permissions explicitly and scope privilege mocks to the code being tested. Run the full suite and quality checks before handoff.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the router. Reproduce a failure with synthetic data, search all consumers and sibling commands for the same assumption, then fix it and rerun the affected tests. Keep host networking and credentials out of tests. Set fixture permissions explicitly and scope privilege mocks to the code being tested. When a package exports a function with the same name as a module, use import_module and patch.object for Python 3.10 compatibility. Run the full suite and quality checks before handoff.
 
 ## Regression rules
 
