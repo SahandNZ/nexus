@@ -4,7 +4,7 @@ from dataclasses import asdict
 
 from ..core import state
 from ..core.config import require
-from ..services.status import snapshot
+from ..services.status import snapshot, stale
 from . import PROVIDERS, client, network
 
 
@@ -399,11 +399,20 @@ def doctor():
             True,
         )
     active = r["active_wan"]
-    uplinks = snapshot().get("uplinks", {})
-    known = [v.get("interface") for v in uplinks.values()]
+    report = snapshot()
+    uplinks = {} if stale(report) else report.get("uplinks", {})
+    selected = uplinks.get(report.get("active"), {})
+    on_path = None
+    if uplinks and active:
+        on_path = bool(
+            selected.get("enabled")
+            and selected.get("connected")
+            and selected.get("active")
+            and selected.get("interface") == active
+        )
     check(
         "WAN and failover",
-        active in known if known else None,
+        selected.get("healthy") if on_path else on_path,
         "Check nexus router wan status and link health.",
         True,
     )
@@ -411,8 +420,8 @@ def doctor():
         "Internet route through Nexus WAN",
         False
         if active == p.INTERFACE or r["exit_node"]
-        else active in known
-        if known and active and r["exit_node"] is False
+        else on_path
+        if r["exit_node"] is False
         else None,
         "Inspect ip rule, route get and exit-node selection.",
     )

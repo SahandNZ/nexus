@@ -108,6 +108,43 @@ class SwitchingTests(Routes):
         self.cmd.assert_not_called()
         self.assertEqual(state.read(), self.st)
 
+    def test_cleanup_error_after_disconnect_still_restores_previous_station(self):
+        previous = Link(uid(4), "nxwan0", "Other")
+        self.c.uplinks["spare"] = previous
+        self.devices["nxwan0"] = previous.uuid
+        self.mock("nexus.services.switching.channel", return_value=("bg", 11))
+
+        def detach(c, link, remove):
+            self.devices.pop(link.interface, None)
+            if link.uuid != previous.uuid:
+                raise RuntimeError("disconnect timed out")
+
+        self.mock("nexus.services.switching.disconnect", side_effect=detach)
+
+        def attach(c, link, radio):
+            self.devices[link.interface] = link.uuid
+
+        activate = self.mock("nexus.services.switching.activate", side_effect=attach)
+        with self.assertRaisesRegex(RuntimeError, "disconnect timed out"):
+            with switching.connect(self.c, self.c.uplinks["mobile"], {}, replace=True):
+                raise RuntimeError("probe failed")
+        self.assertEqual(self.devices.get("nxwan0"), previous.uuid)
+        self.assertEqual(activate.call_args.args[2], ("bg", 11))
+
+    def test_rollback_preserves_a_new_external_station(self):
+        previous = Link(uid(4), "nxwan0", "Other")
+        self.c.uplinks["spare"] = previous
+        self.devices["nxwan0"] = previous.uuid
+        self.mock("nexus.services.switching.channel", return_value=("bg", 11))
+        self.mock("nexus.services.switching.disconnect")
+        activate = self.mock("nexus.services.switching.activate")
+        with self.assertRaisesRegex(RuntimeError, "probe failed"):
+            with switching.connect(self.c, self.c.uplinks["mobile"], {}, replace=True):
+                self.devices["nxwan0"] = uid(5)
+                raise RuntimeError("probe failed")
+        activate.assert_called_once()
+        self.assertEqual(self.devices["nxwan0"], uid(5))
+
     def test_switch_auth_failure_reactivates_previous_station(self):
         previous = Link(uid(4), "nxwan0", "Other")
         self.c.uplinks["backup"] = previous

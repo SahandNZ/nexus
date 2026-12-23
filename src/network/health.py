@@ -5,13 +5,30 @@ import statistics
 from concurrent.futures import ThreadPoolExecutor
 
 from ..policy import score
-from ..system import active, channel, maybe, routes
+from ..system import active, channel, maybe, routes, run
 from .routing import addresses, default_for, lookup, preferred
 from .wireless import available
 
 
 def probe(dev, target):
-    text = maybe("ping", "-4", "-n", "-I", dev, "-c", "1", "-W", "2", target)
+    try:
+        text = run(
+            "ping",
+            "-4",
+            "-n",
+            "-I",
+            dev,
+            "-c",
+            "1",
+            "-W",
+            "2",
+            target,
+            check=False,
+            timeout=4,
+        )
+    except RuntimeError:
+        # An expired subprocess deadline belongs to this probe alone.
+        return None
     match = re.search(r"time[=<]([0-9.]+)", text)
     return float(match[1]) if match else None
 

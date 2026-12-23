@@ -49,10 +49,13 @@ def connect(c, u, cache, *, replace=False, temporary=False, dry_run=False):
         failed = False
     finally:
         if failed or temporary:
-            if u.owned or active(u.interface) == u.uuid:
-                disconnect(c, u, not old)
-            if old:
-                activate(c, old, old_radio)
+            try:
+                if u.owned or active(u.interface) == u.uuid:
+                    disconnect(c, u, not old)
+            finally:
+                # NetworkManager may time out after it has already detached the link.
+                if old and active(old.interface) in ("", "--", old.uuid):
+                    activate(c, old, old_radio)
 
 
 def switch(name, strict=None, dry_run=False):

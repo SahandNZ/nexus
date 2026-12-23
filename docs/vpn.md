@@ -68,6 +68,8 @@ nexus vpn ping zenbook
 
 After a successful route write, Nexus checks both device identity and advertisements before recording ownership. If verification or saving fails, Nexus restores the previous advertisements only when a fresh read confirms the original device and the exact change. It leaves concurrent edits alone. If recovery fails, compare `nexus vpn routes` with the route settings for the current device before retrying.
 
+On routers, the WAN health check in `nexus vpn doctor` compares the live path with the active profile and its most recent probes. An expired health report gives `UNKNOWN`. Check `nexus router wan status` and the service logs for details.
+
 Old configurations default to the [example VPN section](config.example.json). Provider is `tailscale`. The independent `enabled` and `subnet_router` booleans record intent from up/down and routes enable/disable. Down preserves saved advertisements for reconnection. Use `nexus router config set vpn.advertise_lan false` to block new advertisements after disabling any managed route. The safety settings `accept_routes`, `accept_dns` and `exit_node` must stay false. External preferences are observed separately. Nexus does not reset a running client. Review external settings before resuming a stopped client.
 
 A private ownership record tracks the package, local route and device ID. Existing advertisements are left under external control. Avoid concurrent edits in other clients during changes. Disable managed sharing before changing the AP gateway, switching accounts or removing Nexus. The router snapshot updates on the next monitoring cycle. Older running monitors need a planned service restart to publish VPN intent for unprivileged status.

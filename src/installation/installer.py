@@ -275,11 +275,13 @@ def uninstall(dry_run):
         print(
             "Would remove the AP, managed Wi-Fi profiles and service, then restore legacy services."
         )
-    elif (
+        return
+    require(
         input("Disconnect Nexus and restore previous services? Type REMOVE: ")
-        == "REMOVE"
-    ):
-        restore(st)
+        == "REMOVE",
+        "Cancelled.",
+    )
+    restore(st)
 
 
 def check_hotspot(plan, phone):
@@ -296,6 +298,14 @@ def check_hotspot(plan, phone):
         print("Hotspot channel mismatch. Align channels or use another adapter.")
 
 
+def proposed_state(plan, phone):
+    if not phone:
+        return State.parse(plan)
+    st = State.parse(plan | {"phone": phone, MOBILE: str(uuid.uuid4())})
+    check_hotspot(plan, phone)
+    return st
+
+
 def install(args):
     c = plan(args)
     print("Primary:", c["primary"], "  AP:", c["ssid"], "  Gateway:", c["gateway"])
@@ -304,11 +314,8 @@ def install(args):
         print(
             "The temporary test link will be disconnected. Its profile will remain in memory."
         )
-    if args.mobile:
-        require(ssid(args.mobile) != c["ssid"], "Use different AP and mobile names.")
+    st = proposed_state(c, args.mobile)
     if args.dry_run:
-        if args.mobile:
-            check_hotspot(c, args.mobile)
         print("Preflight only. No configuration written.")
         return
     require(
@@ -320,23 +327,17 @@ def install(args):
     if c["legacy"]:
         require(args.migrate, "Use --migrate to pause existing Nexus services.")
     require(sys.stdin.isatty(), "Use an interactive terminal.")
-    phone = (
-        args.mobile
-        if args.mobile is not None
-        else input("Phone SSID (blank for AP only): ")
-    )
-    if phone:
-        c["phone"] = ssid(phone)
-        require(phone != c["ssid"], "Use different AP and mobile names.")
-        check_hotspot(c, phone)
-        c[MOBILE] = str(uuid.uuid4())
+    phone = args.mobile
+    if phone is None:
+        phone = input("Phone SSID (blank for AP only): ")
+        if phone:
+            st = proposed_state(c, phone)
     print("AP restart interrupts local clients. Mobile preference may consume data.")
     if args.release_p2p:
         print("Allow releasing the idle Wi-Fi Direct device on driver contention.")
     if input("Type INSTALL to continue: ") != "INSTALL":
         raise RuntimeError("Cancelled.")
 
-    st = State.parse(c)
     if phone and capability(c["primary"], 2, 1) is False:
         print("Second station unsupported. Saving the phone for a separate adapter.")
     files = {
@@ -345,8 +346,9 @@ def install(args):
         )
     }
     if phone:
-        files[c[MOBILE]] = profiles.text_for(
-            st.config.uplinks["mobile"],
+        mobile = st.config.uplinks["mobile"]
+        files[mobile.uuid] = profiles.text_for(
+            mobile,
             c["mobile_label"],
             profiles.password("Phone hotspot password: "),
         )

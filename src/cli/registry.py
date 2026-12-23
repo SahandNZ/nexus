@@ -66,7 +66,11 @@ def command(
         name, help=description, description=description, allow_abbrev=False
     )
     p.set_defaults(
-        handler=handler, privileged=change or privileged, risk=risk, dry_run=False
+        handler=handler,
+        privileged=change or privileged,
+        risk=risk,
+        dry_run=False,
+        supports_json=json_output,
     )
     if change:
         p.add_argument(

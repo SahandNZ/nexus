@@ -45,6 +45,8 @@ def main(argv=None):
 
             return wizard()
         args = parser().parse_args(argv)
+        if args.json and not args.supports_json:
+            raise RuntimeError("--json is unavailable for this command.")
         if args.verbose:
             logging.basicConfig(level=logging.DEBUG)
         if (

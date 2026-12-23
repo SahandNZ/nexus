@@ -24,6 +24,7 @@ class LifecycleTests(Isolated):
             gateway=self.c.ap.gateway,
             nxap0=uid(3),
             ap_label="Nexus-AP",
+            mobile_label="Nexus-Mobile",
             legacy={"nexus-wifi.service": dict(enabled=True, running=True)},
         )
         self.calls = []
@@ -83,6 +84,14 @@ class LifecycleTests(Isolated):
         )
         self.assertFalse(any("test-only" in str(x) for x in self.calls))
 
+    def test_cancelled_router_uninstall_fails_without_restoring(self):
+        self.mock("builtins.input", return_value="no")
+        restore = self.mock("nexus.installation.installer.restore")
+        with self.assertRaisesRegex(RuntimeError, "Cancelled"):
+            install.uninstall(False)
+        restore.assert_not_called()
+        self.assertEqual(state.read(), self.st)
+
     def test_install_and_restore(self):
         install.install(self.args)
         self.assertEqual(install.STATE.stat().st_mode & 0o777, 0o600)
@@ -90,6 +99,21 @@ class LifecycleTests(Isolated):
         self.assertEqual(profiles.path(uid(3)).stat().st_mode & 0o777, 0o600)
         self.assertIn(("systemctl", "enable", "--now", install.UNIT.name), self.calls)
         install.restore(state.read(install.STATE))
+        self.check_restore()
+
+    def test_prompted_phone_uses_validated_profile_id(self):
+        self.plan["fallback"] = 6
+        self.args.mobile = None
+        self.mock("builtins.input", side_effect=["Lab-Phone", "INSTALL"])
+        self.mock("nexus.installation.installer.scan", return_value={})
+        self.mock("nexus.installation.installer.capability", return_value=True)
+        install.install(self.args)
+        saved = state.read(install.STATE)
+        mobile = saved.config.uplinks["mobile"]
+        self.assertEqual(mobile.ssid, "Lab-Phone")
+        self.assertIn("uuid=" + mobile.uuid, profiles.path(mobile.uuid).read_text())
+        install.restore(saved)
+        self.assertFalse(profiles.path(mobile.uuid).exists())
         self.check_restore()
 
     def test_rollback(self):
@@ -109,6 +133,20 @@ class LifecycleTests(Isolated):
         self.assertIn(("nmcli", "dev", "disconnect", MOBILE), self.calls)
         install.restore(state.read(install.STATE))
         self.check_restore()
+
+    def test_setup_rejects_conflicting_home_before_confirmation(self):
+        self.plan["home_ssid"] = self.plan["ssid"]
+        prompt = self.mock("builtins.input", return_value="INSTALL")
+        for dry in (True, False):
+            self.args.dry_run = dry
+            with (
+                self.subTest(dry=dry),
+                self.assertRaisesRegex(RuntimeError, "home SSIDs"),
+            ):
+                install.install(self.args)
+        prompt.assert_not_called()
+        self.assertFalse(install.DIR.exists())
+        self.assertFalse(self.calls)
 
     def test_dry_run(self):
         self.args.dry_run = True

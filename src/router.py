@@ -4,6 +4,7 @@ import json
 import logging
 import time
 from collections import deque
+from copy import deepcopy
 
 from .core import state
 from .core.config import require
@@ -61,12 +62,33 @@ class Monitor:
         self.reason = None
         self.last = None
 
+    def _reload_history(self, c):
+        previous = self.config
+        previous_links = {}
+        if (
+            previous is not None
+            and previous.monitoring.targets == c.monitoring.targets
+            and previous.monitoring.interval == c.monitoring.interval
+        ):
+            previous_links = previous.uplinks
+        history = {}
+        for name, link in c.uplinks.items():
+            if not link.enabled:
+                continue
+            old = previous_links.get(name)
+            same_link = old and (old.uuid, old.interface, old.ssid) == (
+                link.uuid,
+                link.interface,
+                link.ssid,
+            )
+            samples = self.history.get(name, ()) if same_link else ()
+            history[name] = deque(samples, maxlen=window(c))
+        self.history = history
+        self.config = deepcopy(c)
+
     def tick(self, c, now):
         if self.config != c:
-            self.config = c
-            self.history = {
-                n: deque(maxlen=window(c)) for n, u in c.uplinks.items() if u.enabled
-            }
+            self._reload_history(c)
             self.retry = 0
             logging.getLogger().setLevel(c.log_level)
         cache: dict = {}

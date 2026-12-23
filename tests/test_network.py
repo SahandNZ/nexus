@@ -204,6 +204,23 @@ class HealthTests(Routes):
         self.assertEqual(report["home"], ([None, None], 7))
         self.assertEqual(probe.call_count, 2)
 
+    def test_one_ping_timeout_does_not_discard_the_health_cycle(self):
+        self.mock("nexus.network.health.routes", return_value=self.rr)
+        self.mock("nexus.network.health.addresses", return_value=["192.0.2.3"])
+
+        def reply(args, **kwargs):
+            if args[4] == "wlan0" and args[-1] != self.c.monitoring.targets[1]:
+                raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+            return subprocess.CompletedProcess(args, 0, "time=7.5 ms", "")
+
+        calls = self.mock("subprocess.run", side_effect=reply)
+        report = health.measure(self.c, self.c.uplinks)
+        self.assertEqual(report["home"], ([None, 7.5], None))
+        self.assertEqual(report["mobile"], ([7.5, 7.5], 7.5))
+        self.assertTrue(
+            all(call.kwargs["timeout"] <= 5 for call in calls.call_args_list)
+        )
+
     def test_single_link_probes(self):
         self.devices.pop("nxwan0")
         self.mock("nexus.network.health.routes", return_value=self.rr)

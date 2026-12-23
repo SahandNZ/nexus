@@ -117,6 +117,21 @@ class WatchTests(Isolated):
         self.assertEqual(clip("A界B", 3), "A界")
         self.assertTrue(all(len(s) <= 18 for _, s in dashboard(report, 18)))
 
+    def test_combining_marks_preserve_terminal_columns(self):
+        label = "Cafe\u0301"
+        self.assertEqual(cells(label), 4)
+        self.assertEqual(clip(label + "界", 4), label)
+        self.assertEqual(cells("س\u064eلام"), 4)
+        self.assertEqual(cells("界\ufe0f"), 2)
+        report = self.source().read()
+        report["links"][0]["profile"] = label
+        lines = [line for _, line in dashboard(report, 120)]
+        header = next(i for i, line in enumerate(lines) if "Interface" in line)
+        self.assertIn(label, lines[header + 1])
+        self.assertEqual(
+            cells(lines[header + 1].split("192.0.2.2")[0]), lines[header].index("IPv4")
+        )
+
     def test_no_terminal_once_and_count(self):
         self.source()
         delay = self.mock("nexus.cli.dashboard.time.sleep")
@@ -149,6 +164,18 @@ class WatchTests(Isolated):
         self.assertEqual(source.read()["history"], [(None, None)])
         self.data["path"] = ""
         self.assertEqual(source.read()["history"], [])
+
+    def test_switching_profiles_on_one_interface_restarts_chart_and_rates(self):
+        self.data["links"][0]["profile"] = "Lab"
+        source = self.source()
+        source.read()
+        self.assertEqual(source.read()["history"][-1], (0, 0))
+        self.data["links"][0]["profile"] = "Phone"
+        report = source.read()
+        self.assertEqual(report["history"], [(None, None)])
+        self.assertIsNone(report["traffic"][0]["rx"])
+        self.assertEqual(report["traffic"][1]["rx"], 0)
+        self.assertEqual(source.read()["history"][-1], (0, 0))
 
     def test_route_and_saved_health_stay_distinct(self):
         report = self.source().read()

@@ -49,6 +49,7 @@ class Traffic:
         # Prime the first interval while the network snapshot is collected.
         self.cpu = resources.cpu_ticks()
         self.previous: dict[str, tuple[int, int, int]] = {}
+        self.profiles: dict[str, str | None] = {}
         self.when = 0.0
         self.egress = None
         self.history: deque[tuple[float | None, float | None]] = deque(maxlen=96)
@@ -145,8 +146,15 @@ class Traffic:
         now = time.monotonic()
         traffic = []
         links = {link["device"]: link for link in report["links"]}
+        # Switching Wi-Fi profiles can keep the same kernel interface and counters.
+        profiles = {dev: info.get("profile") for dev, info in links.items()}
+        previous = {
+            dev: row
+            for dev, row in self.previous.items()
+            if self.profiles.get(dev) == profiles.get(dev)
+        }
         ap = (report.get("ap") or {}).get("interface")
-        if ap and current.get(ap, ())[:1] != self.previous.get(ap, ())[:1]:
+        if ap and current.get(ap, ())[:1] != previous.get(ap, ())[:1]:
             # A recreated AP can reuse both the interface name and station MACs.
             self.previous_clients.clear()
         report["clients"] = self.sample_clients(report, links, now - self.when)
@@ -155,7 +163,7 @@ class Traffic:
         for dev, data in current.items():
             if dev == "lo":
                 continue
-            rx, tx = rates(self.previous.get(dev), data, now - self.when)
+            rx, tx = rates(previous.get(dev), data, now - self.when)
             info = links.get(dev, {})
             traffic.append(
                 {
@@ -172,7 +180,7 @@ class Traffic:
         if (
             not dev
             or dev != self.egress
-            or current.get(dev, ())[:1] != self.previous.get(dev, ())[:1]
+            or current.get(dev, ())[:1] != previous.get(dev, ())[:1]
         ):
             self.history.clear()
         self.egress = dev
@@ -182,7 +190,7 @@ class Traffic:
                 break
         report["history"] = list(self.history)
         self.sample_quality(report)
-        self.previous, self.when = current, now
+        self.previous, self.profiles, self.when = current, profiles, now
         report["traffic"] = sorted(
             traffic,
             key=lambda item: (

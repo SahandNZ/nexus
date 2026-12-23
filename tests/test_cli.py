@@ -188,6 +188,21 @@ class CliTests(Isolated):
             self.assertEqual((code, err), (0, ""))
             self.assertEqual(json.loads(out), {"installed": False})
 
+    def test_inherited_json_must_not_dispatch_text_only_vpn_actions(self):
+        vpn = self.mock("nexus.cli.commands.vpn.execute")
+        for argv in (
+            ["--json", "down", "--yes"],
+            ["--json", "ping", "lab"],
+            ["routes", "--json", "enable"],
+            ["--json", "routes", "disable", "--dry-run"],
+        ):
+            with self.subTest(args=argv):
+                code, out, err = self.invoke("vpn", *argv)
+                self.assertNotEqual(code, 0)
+                self.assertIn("--json", err)
+                self.assertEqual(out, "")
+        vpn.assert_not_called()
+
     def test_missing_dependencies(self):
         self.mock("shutil.which", return_value=None)
         code, out, err = self.invoke("status", "--json")

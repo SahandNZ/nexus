@@ -1,6 +1,7 @@
 """Only fixtures or mocked OS boundaries, including all package operations."""
 
 import io
+import json
 import subprocess
 from dataclasses import asdict
 from unittest.mock import patch
@@ -206,6 +207,31 @@ class VPNTests(Isolated):
                 vpn.routes(True)
             func.return_value = True
         self.run_cmd.assert_not_called()
+
+    def test_doctor_checks_current_path_and_health_before_passing_wan(self):
+        self.table = [{"dev": "wlan0"}]
+        self.mock("time.time", return_value=1000)
+        link = dict(
+            interface="wlan0", healthy=True, enabled=True, connected=True, active=True
+        )
+        report = dict(timestamp=990, active="home", uplinks={"home": link})
+        cached = self.mock("nexus.vpn.service.snapshot")
+        for update, expected in (
+            ({}, "PASS"),
+            ({"timestamp": 1}, "UNKNOWN"),
+            ({"active": "other"}, "WARN"),
+            ({"uplinks": {"home": link | {"healthy": False}}}, "WARN"),
+            ({"uplinks": {"home": link | {"enabled": False}}}, "WARN"),
+            ({"uplinks": {"home": link | {"healthy": None}}}, "UNKNOWN"),
+        ):
+            cached.return_value = report | update
+            with self.subTest(update=update):
+                checks = {r["check"]: r["level"] for r in vpn.doctor()}
+                self.assertEqual(checks["WAN and failover"], expected)
+                if "timestamp" in update:
+                    self.assertEqual(
+                        checks["Internet route through Nexus WAN"], "UNKNOWN"
+                    )
 
     def test_outage_and_failover(self):
         for dev in ("wlan0", "nxwan0"):
@@ -448,8 +474,6 @@ class VPNTests(Isolated):
         self.assertIn("--until-direct=false", self.run_cmd.call_args.args)
 
     def test_first_tailscale_accept_before_default_drop(self):
-        import json
-
         forward = (
             "-P FORWARD DROP\n-A FORWARD -j ts-forward\n-A FORWARD -j nm-sh-fw-lan"
         )
@@ -486,3 +510,31 @@ class VPNTests(Isolated):
         self.prefs["accept-routes"] = True
         vpn.connection("up")
         self.run_cmd.assert_not_called()
+
+
+class ProviderStatusTests(Isolated):
+    def test_provider_rejects_incompatible_nested_status(self):
+        read = self.mock("nexus.vpn.tailscale.probe")
+        for fields in (
+            {"TailscaleIPs": "100.64.0.1"},
+            {"TailscaleIPs": ["invalid"]},
+            {"BackendState": ["Running"]},
+            {"Self": {"PrimaryRoutes": 42}},
+            {"Peer": {"lab": {"LastSeen": 123}}},
+            {"Peer": {"lab": {"Active": True, "Relay": 7}}},
+            {"Peer": {"lab": {"TailscaleIPs": {"ip": "100.64.0.1"}}}},
+        ):
+            with self.subTest(fields=fields):
+                read.return_value = json.dumps(STATUS | fields)
+                self.assertEqual(ts.status(), {})
+        read.return_value = json.dumps(STATUS)
+        self.assertEqual(ts.status(), STATUS)
+        read.return_value = json.dumps(
+            {
+                "BackendState": "NeedsLogin",
+                "Self": None,
+                "Peer": None,
+                "TailscaleIPs": None,
+            }
+        )
+        self.assertEqual(ts.status()["BackendState"], "NeedsLogin")

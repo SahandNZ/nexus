@@ -44,7 +44,7 @@ Maintenance targets the bootstrapped CLI. Use `--dry-run` to preview. Updates tr
 | `nexus router stop [--dry-run]` | Stop the service and clean up owned preferences, the AP and managed stations. Boot enablement stays unchanged. |
 | `nexus router restart [--dry-run]` | Stop and start the service, temporarily dropping clients. |
 | `nexus router logs [-f]` | Show the last 50 journal entries. Use `-f` or `--follow` to stream new ones. Journal access may require sudo. |
-| `nexus router uninstall [--dry-run]` | Remove managed profiles and restore recorded legacy state. Confirm with `REMOVE`. |
+| `nexus router uninstall [--dry-run]` | Remove managed profiles and restore recorded legacy state. Confirm with `REMOVE`. Cancelling returns exit code 1 and leaves the installation intact. |
 
 ### Installation options
 
@@ -129,7 +129,7 @@ See [the settings reference](configuration.md) for editable fields, limits and a
 
 ## Automation
 
-JSON output goes to stdout without progress text or ANSI formatting. Check the exit code before consuming it. A completed WAN test can return a diagnostic JSON report with exit 1. Timestamps are Unix seconds, latency and variation are milliseconds, loss is a fraction, and signal is in dBm.
+JSON output goes to stdout without progress text or ANSI formatting. An inherited `--json` flag on a command without JSON support stops execution before any changes. Check the exit code before consuming it. A completed WAN test can return a diagnostic JSON report with exit 1. Timestamps are Unix seconds, latency and variation are milliseconds, loss is a fraction, and signal is in dBm.
 
 | Source | Output shape |
 | --- | --- |

@@ -86,6 +86,27 @@ class DaemonTests(Isolated):
         with state.locked() as st:
             return self.worker.tick(st.config, t)
 
+    def test_vpn_change_does_not_restart_wan_loss_confirmation(self):
+        self.tick(0)
+        self.offline.add("wlan0")
+        self.assertEqual(self.tick(5)["active"], "home")
+        self.c.vpn.enabled = True
+        state.save(self.st)
+        self.assertEqual(self.tick(10)["active"], "mobile")
+
+    def test_history_tracks_measurements_independently_per_link(self):
+        self.tick(0)
+        self.c.uplinks["mobile"].ssid = "NewPhone"
+        self.c.primary.priority = 12
+        state.save(self.st)
+        self.tick(5)
+        self.assertEqual(len(self.worker.history["home"]), 2)
+        self.assertEqual(len(self.worker.history["mobile"]), 1)
+        self.c.monitoring.targets = ["9.9.9.9", "1.1.1.1"]
+        state.save(self.st)
+        self.tick(10)
+        self.assertEqual(len(self.worker.history["home"]), 1)
+
     def test_two_rounds_and_recovery(self):
         report = self.tick(0)
         self.assertEqual(report["active"], "home")

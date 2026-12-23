@@ -50,13 +50,51 @@ def advertisements(p):
     return [str(r) for r in routes]
 
 
+def _strings(row, *keys):
+    return all(row.get(key) is None or isinstance(row[key], str) for key in keys)
+
+
+def _string_list(values):
+    return (
+        values is None
+        or isinstance(values, list)
+        and all(isinstance(v, str) for v in values)
+    )
+
+
+def _valid_ips(row):
+    values = row.get("TailscaleIPs")
+    if not _string_list(values):
+        return False
+    try:
+        for value in values or []:
+            ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
 def status():
     data = mapping(probe("tailscale", "status", "--json"))
     for key in ("Self", "Peer", "CurrentTailnet"):
-        if not isinstance(data.get(key) or {}, dict):
+        if data.get(key) is not None and not isinstance(data[key], dict):
             return {}
-    if not all(isinstance(peer, dict) for peer in (data.get("Peer") or {}).values()):
+    me = data.get("Self") or {}
+    if not (
+        _strings(data, "BackendState", "Version")
+        and _valid_ips(data)
+        and _strings(me, "ID", "HostName", "DNSName")
+        and _string_list(me.get("PrimaryRoutes"))
+        and _strings(data.get("CurrentTailnet") or {}, "Name")
+    ):
         return {}
+    for peer in (data.get("Peer") or {}).values():
+        if not (
+            isinstance(peer, dict)
+            and _strings(peer, "Relay", "LastSeen", "HostName", "OS")
+            and _valid_ips(peer)
+        ):
+            return {}
     return data
 
 

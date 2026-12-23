@@ -10,13 +10,23 @@ from ..services.status import stale
 from ..services.traffic import Traffic
 
 
+def _cell_width(char):
+    if unicodedata.category(char) in ("Mn", "Me"):
+        return 0
+    return (
+        2
+        if char.isprintable() and unicodedata.east_asian_width(char) in ("F", "W")
+        else 1
+    )
+
+
 def clip(text, width):
     """Drop control sequences and fit text to terminal cells."""
     chars = []
     for char in text:
         if not char.isprintable():
             char = " "
-        width -= 2 if unicodedata.east_asian_width(char) in ("F", "W") else 1
+        width -= _cell_width(char)
         if width < 0:
             break
         chars.append(char)
@@ -47,7 +57,7 @@ def link_label(link):
 
 
 def cells(text):
-    return sum(2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in text)
+    return sum(map(_cell_width, text))
 
 
 def field(text, width):
