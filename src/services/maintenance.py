@@ -123,7 +123,9 @@ def manage(action, dry_run):
                     ) from exc
             else:
                 shutil.copyfile(BIN if action == "backup" else BACKUP, staged)
+            staged.chmod(0o600)
             validate(staged)
-            staged.chmod(0o600 if action == "backup" else 0o755)
+            if action != "backup":
+                staged.chmod(0o755)
             staged.replace(dest)
     print("Completed", action)

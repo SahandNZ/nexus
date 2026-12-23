@@ -112,8 +112,9 @@ def save_routes(st, node, before, after):
         state.save(st)
         return
     p = provider()
-    p.change_routes(before, after)
+    p.change_routes(node, before, after)
     try:
+        p.verify_routes(node, after)
         state.save(st)
     except BaseException:
         # Never roll back a different device or another editor's route list.
@@ -123,10 +124,12 @@ def save_routes(st, node, before, after):
             require(
                 current_node == node
                 and current is not None
-                and set(current) == set(after),
+                and set(current) in (set(before), set(after)),
                 "VPN preferences changed during rollback.",
             )
-            p.change_routes(current, before)
+            if set(current) != set(before):
+                p.change_routes(node, current, before)
+                p.verify_routes(node, before)
         except (RuntimeError, ValueError, OSError) as exc:
             raise RuntimeError(
                 "Could not save or restore VPN routes. Please inspect nexus vpn routes before retrying."

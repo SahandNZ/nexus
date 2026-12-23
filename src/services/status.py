@@ -1,5 +1,6 @@
 """A readable service snapshot for unprivileged users and live root queries."""
 
+import ipaddress
 import json
 import shutil
 import time
@@ -11,6 +12,44 @@ from ..network.health import describe
 from ..system import HEALTH, UNIT, maybe
 
 
+def _valid_link(link):
+    if not isinstance(link, dict) or not isinstance(link.get("interface"), str):
+        return False
+    if any(type(link.get(key)) is not bool for key in ("enabled", "connected")):
+        return False
+    if link["connected"] and not {
+        "ipv4",
+        "gateway",
+        "metric",
+        "channel",
+        "frequency_mhz",
+        "signal_dbm",
+        "loss",
+        "latency_ms",
+        "variation_ms",
+        "score",
+    }.issubset(link):
+        return False
+    if link.get("healthy") is not None and type(link["healthy"]) is not bool:
+        return False
+    addresses = link.get("ipv4", [])
+    if not isinstance(addresses, list) or not all(
+        isinstance(ip, str) for ip in addresses
+    ):
+        return False
+    if link.get("gateway") is not None and not isinstance(link["gateway"], str):
+        return False
+    if link.get("signal_dbm") is not None and type(link["signal_dbm"]) is not int:
+        return False
+    for key in ("latency_ms", "variation_ms", "score", "loss", "gateway_ms"):
+        value = link.get(key)
+        if value is not None and not (
+            type(value) in (int, float) and 0 <= value <= (1 if key == "loss" else 1e12)
+        ):
+            return False
+    return True
+
+
 def snapshot():
     try:
         data = json.loads(HEALTH.read_text())
@@ -19,18 +58,33 @@ def snapshot():
     if not isinstance(data, dict):
         return {}
     # A damaged or incompatible cache must not break the live monitor or SSH guard.
+    # The text renderer converts Unix seconds to UTC through year 9999.
+    checked = data.get("timestamp")
+    interval = data.get("monitoring_interval", 5)
     if (
-        type(data.get("timestamp", 0)) is not int
-        or type(data.get("monitoring_interval", 0)) is not int
+        type(checked) is not int
+        or not 0 < checked <= 253_402_300_799
+        or "last_check" in data
     ):
         return {}
-    if not isinstance(data.get("ap", {}), dict):
+    if type(interval) is not int or not 1 <= interval <= 300:
         return {}
+    if "target" in data:
+        try:
+            if str(ipaddress.IPv4Address(data["target"])) != data["target"]:
+                return {}
+        except ValueError:
+            return {}
+    ap = data.get("ap", {})
+    if not isinstance(ap, dict) or any(
+        not isinstance(ap.get(k, ""), str) for k in ("interface", "gateway", "ssid")
+    ):
+        return {}
+    for key in ("mode", "manual", "decision", "error", "last_failover", "active"):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            return {}
     links = data.get("uplinks", {})
-    if not isinstance(links, dict) or not all(
-        isinstance(link, dict) and isinstance(link.get("interface"), str)
-        for link in links.values()
-    ):
+    if not isinstance(links, dict) or not all(map(_valid_link, links.values())):
         return {}
     return data
 

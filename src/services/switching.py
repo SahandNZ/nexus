@@ -17,7 +17,7 @@ def running():
 
 
 @contextmanager
-def connect(c, u, cache, *, replace=False, temporary=False):
+def connect(c, u, cache, *, replace=False, temporary=False, dry_run=False):
     radio = connection_radio(c, u, cache)
     present = active(u.interface)
     if present == u.uuid:
@@ -37,6 +37,9 @@ def connect(c, u, cache, *, replace=False, temporary=False):
     )
     old_radio = channel(u.interface) if old else None
     require(not old or old_radio, "Cannot preserve the current station channel.")
+    if dry_run:
+        yield
+        return
     failed = True
     try:
         if old:
@@ -58,10 +61,10 @@ def switch(name, strict=None, dry_run=False):
         u = c.get_link(name)
         require(u.enabled, "Uplink is disabled.")
         require(running(), "Start the router service first.")
-        routing.assert_safe(c)
+        routing.assert_safe(c, strict=c.routing.strict if strict is None else strict)
         if dry_run:
-            connection_radio(c, u, {})
-            return f"Would connect, probe and verify the IPv4 route through {name}."
+            with connect(c, u, {}, replace=True, dry_run=True):
+                return f"Would connect, probe and verify the IPv4 route through {name}."
         with routing.transaction(), connect(c, u, {}, replace=True):
             samples, _ = measure(c, {name: u})[name]
             require(

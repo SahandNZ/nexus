@@ -2,7 +2,7 @@
 
 import re
 
-from ..core.config import require
+from ..core.config import gateway, require
 from ..system import active, channel, run
 from .interfaces import activate, disconnect
 from .routing import addresses, check_subnet
@@ -10,7 +10,7 @@ from .routing import addresses, check_subnet
 
 def choose_radio(c, keep_current=True):
     a = c.ap
-    fallback = ("bg" if a.channel <= 13 else "a", a.channel)
+    fallback = a.radio
     for dev in (c.primary.interface, c.secondary):
         if active(dev) not in ("", "--"):
             radio = channel(dev)
@@ -29,12 +29,13 @@ def reconcile_ap(c, restart=False):
     if not a.enabled:
         disconnect(c, a)
         return
+    expected = str(gateway(a.gateway))
     radio = choose_radio(c, keep_current=not restart)
     if (
         not restart
         and active(a.interface) == a.uuid
         and channel(a.interface) == radio
-        and a.gateway.split("/")[0] in addresses(a.interface)
+        and expected in addresses(a.interface, with_prefix=True)
     ):
         return
     check_subnet(c)
@@ -42,7 +43,7 @@ def reconcile_ap(c, restart=False):
         disconnect(c, a, False)
     activate(c, a, radio)
     require(
-        a.gateway.split("/")[0] in addresses(a.interface),
+        expected in addresses(a.interface, with_prefix=True),
         "AP did not receive its configured gateway.",
     )
 

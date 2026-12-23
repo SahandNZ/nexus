@@ -105,6 +105,10 @@ class AccessPoint:
     sync: bool = True
     security: str = "wpa2-ccmp"
 
+    @property
+    def radio(self):
+        return ("bg" if self.channel <= 13 else "a", self.channel)
+
 
 @dataclass
 class Monitoring:

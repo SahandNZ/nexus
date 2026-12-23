@@ -142,6 +142,9 @@ def connection_radio(c, u, cache):
         return None
     fixed = None
     if u.interface in (c.primary.interface, c.secondary):
+        # On offline boot the station may start before the fixed-channel AP.
+        if c.ap.enabled and not c.ap.sync:
+            fixed = c.ap.radio
         if u.interface == c.secondary:
             check_radio(c, True)
         for dev in (c.primary.interface, c.secondary, c.ap.interface):

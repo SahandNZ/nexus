@@ -28,9 +28,9 @@ def lookup(target):
     return rows[0] if rows else {}
 
 
-def addresses(dev):
+def addresses(dev, *, with_prefix=False):
     return [
-        a["local"]
+        f"{a['local']}/{a.get('prefixlen')}" if with_prefix else a["local"]
         for r in json.loads(
             maybe("ip", "-j", "-4", "address", "show", "dev", dev) or "[]"
         )
@@ -127,21 +127,25 @@ def transaction():
         raise
 
 
-def assert_safe(c, rr=None):
+def assert_safe(c, rr=None, *, strict=False):
+    if rr is None:
+        rr = routes()
     require(
-        allowed(c, routes() if rr is None else rr),
+        allowed(c, rr),
         "Foreign default route or metric conflict. Check VPN and routing policy.",
     )
-
-
-def apply(c, link, *, block=False):
-    rr = routes()
-    assert_safe(c, rr)
-    if block or (c.routing.mode == "manual" and c.routing.strict):
+    if strict:
         require(
             all(preferred(r) or r.get("metric", 0) > 77 for r in rr),
             "Cannot enforce strict mode over a higher-priority route.",
         )
+
+
+def apply(c, link, *, block=False):
+    rr = routes()
+    assert_safe(
+        c, rr, strict=block or (c.routing.mode == "manual" and c.routing.strict)
+    )
     if block:
         set_route({"type": "unreachable"})
         require(

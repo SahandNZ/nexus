@@ -17,7 +17,7 @@ class LanTests(Isolated):
         state.save(self.st)
         self.active = self.mock("nexus.network.lan.active", return_value=self.c.ap.uuid)
         self.addresses = self.mock(
-            "nexus.network.lan.addresses", return_value=["10.79.0.1"]
+            "nexus.network.lan.addresses", return_value=[self.c.ap.gateway]
         )
         self.run = self.mock("nexus.network.lan.run", return_value="shared")
         self.mock("nexus.network.lan.LEASE_DIR", self.tmp)
@@ -37,6 +37,13 @@ class LanTests(Isolated):
             "dns_forwarding_configured",
         ):
             self.assertTrue(report[key])
+
+    def test_dhcp_ignores_other_prefix(self):
+        self.addresses.return_value = ["10.79.0.1/16"]
+        self.leases.write_text("0 02:00:00:00:00:01 10.79.0.3 old *")
+        info = lan.dhcp(self.c)
+        self.assertFalse(info["gateway_assigned"])
+        self.assertFalse(info["leases_available"])
 
     def test_unrelated_active_connection(self):
         self.active.return_value = self.c.primary.uuid

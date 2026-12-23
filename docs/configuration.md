@@ -31,7 +31,7 @@ Strings are plain arguments. Numbers, booleans and lists use JSON. The service r
 | `ap.ssid` | Visible private network name. A change prompts for a fresh passphrase. |
 | `ap.gateway` | Gateway and IPv4 prefix (/8 to /30), checked for route overlap |
 | `ap.enabled` | Start the shared AP with the service, default true |
-| `ap.sync` | Follow a primary-radio station channel when present, default true |
+| `ap.sync` | Follow a primary-radio station channel when present, default true. When false, the enabled AP reserves its channel even during offline startup. |
 | `ap.channel` | Fallback or fixed channel. Supported values are 1–13, 36, 40, 44 and 48. |
 | `release_p2p` | Allow narrowly scoped idle P2P release, default false |
 | `log_level` | DEBUG, INFO, WARNING or ERROR |
@@ -50,7 +50,7 @@ CLI groups describe user tasks. The version 2 file still uses the existing profi
 | Enable the private access point | `nexus router ap enable` | `ap.enabled` |
 | Change the private network name | `nexus router config set ap.ssid "Lab WiFi"` | `ap.ssid` and a new passphrase in the protected NetworkManager profile |
 
-Changing the LAN gateway or private SSID can restart the AP. Plan those changes from a local console. The shared profile provides DHCP and DNS forwarding. The CLI currently exposes their configuration and observed leases without changing independent DHCP pools or DNS upstreams.
+Reapplying the same SSID, channel or gateway leaves credentials and clients alone. Changing the LAN gateway or private SSID can restart the AP. Plan those changes from a local console. The shared profile provides DHCP and DNS forwarding. The CLI currently exposes their configuration and observed leases without changing independent DHCP pools or DNS upstreams.
 
 Keep configuration exports private. They exclude key material but include network names and UUIDs.
 

@@ -17,8 +17,4 @@ def register(subparsers):
 
 
 def execute(args):
-    update("ap.gateway", args.address, dry_run=args.dry_run)
-    if args.dry_run:
-        print(f"Would set the LAN gateway to {args.address} and restart active Wi-Fi.")
-    else:
-        print(f"LAN gateway set to {args.address}. Renew client DHCP leases.")
+    print(update("ap.gateway", args.address, dry_run=args.dry_run))

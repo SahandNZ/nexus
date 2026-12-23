@@ -8,6 +8,7 @@ from support import Isolated
 
 from nexus import cli
 from nexus.cli.registry import COMMANDS, GROUPS
+from nexus.services import settings
 
 
 class CliTests(Isolated):
@@ -17,10 +18,30 @@ class CliTests(Isolated):
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
             patch.dict(os.environ, SSH_CONNECTION=""),
-            patch("os.geteuid", return_value=0),
+            # Simulate elevation for dispatch only. Temporary files belong to the test user.
+            patch("nexus.cli.main.os", wraps=os) as cli_os,
         ):
+            cli_os.geteuid.return_value = 0
             result = cli.main(list(args))
         return result, out.getvalue(), err.getvalue()
+
+    def test_ssh_route_exception_requires_fresh_connected_ap(self):
+        self.mock("nexus.network.access.ingress", return_value="labap")
+        self.mock("time.time", return_value=1000)
+        action = self.mock("nexus.cli.commands.wan.auto.auto")
+        snapshot = self.mock("nexus.cli.main.snapshot")
+        for timestamp, connected, code in (
+            (1, True, 1),
+            (1001, True, 1),
+            (990, False, 1),
+            (990, True, 0),
+        ):
+            snapshot.return_value = dict(
+                timestamp=timestamp, ap=dict(interface="labap", connected=connected)
+            )
+            with self.subTest(timestamp=timestamp, connected=connected):
+                self.assertEqual(self.invoke("router", "wan", "auto")[0], code)
+        action.assert_called_once()
 
     def test_all_commands_register(self):
         parser = cli.parser()
@@ -84,14 +105,24 @@ class CliTests(Isolated):
         action = cli.parser().parse_args(["lan", "gateway", "10.20.0.1/24"])
         self.assertTrue(action.privileged)
         self.assertEqual(action.risk, "all")
-        update = self.mock("nexus.cli.commands.lan.gateway.update")
+        self.mock("nexus.services.settings.check_subnet")
+        update = self.mock(
+            "nexus.cli.commands.lan.gateway.update", wraps=settings.update
+        )
         code, out, err = self.invoke("lan", "gateway", "10.20.0.1/24", "--dry-run")
         self.assertEqual((code, err), (0, ""))
         self.assertIn("10.20.0.1/24", out)
         update.assert_called_once_with("ap.gateway", "10.20.0.1/24", dry_run=True)
 
     def test_lan_gateway_apply_and_ssh_guard(self):
-        update = self.mock("nexus.cli.commands.lan.gateway.update")
+        self.key(self.c.ap)
+        self.mock("nexus.services.settings.check_subnet")
+        self.mock("nexus.services.settings.running", return_value=False)
+        self.mock("nexus.services.settings.active", return_value="")
+        self.mock("nexus.network.profiles.run", return_value=self.c.ap.uuid)
+        update = self.mock(
+            "nexus.cli.commands.lan.gateway.update", wraps=settings.update
+        )
         with patch(
             "nexus.network.access.ingress", side_effect=RuntimeError("Unsafe over SSH")
         ):
@@ -103,6 +134,15 @@ class CliTests(Isolated):
         self.assertEqual((code, err), (0, ""))
         self.assertIn("Renew client DHCP leases", out)
         update.assert_called_once_with("ap.gateway", "10.20.0.1/24", dry_run=False)
+
+    def test_same_gateway_needs_no_lease_renewal(self):
+        for tail in ([], ["--dry-run"]):
+            code, out, err = self.invoke(
+                "router", "lan", "gateway", self.c.ap.gateway, *tail
+            )
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("unchanged", out)
+            self.assertNotIn("Renew", out)
 
     def test_interactive_add(self):
         add = self.mock("nexus.cli.commands.wan.add.add", return_value="Saved.")

@@ -26,7 +26,8 @@ def choose(c, hist, current):
             and all(v is None for row in islice(reversed(hist[n]), count) for v in row)
         )
 
-    def priority(n):
+    def rank(n):
+        # Names only break ties when a selection is already necessary.
         return c.uplinks[n].priority, n
 
     healthy = [n for n, u in c.uplinks.items() if u.enabled and alive(n)]
@@ -43,7 +44,7 @@ def choose(c, hist, current):
         return None, "no healthy uplink"
     if current not in c.uplinks or not c.uplinks[current].enabled or lost(current):
         return min(
-            healthy, key=priority
+            healthy, key=rank
         ), "manual fallback" if r.mode == "manual" else "previous uplink unavailable"
     if current not in healthy:
         return current, "confirming loss"
@@ -54,9 +55,12 @@ def choose(c, hist, current):
     costs = {
         n: score(hist[n]) + r.metered_penalty * c.uplinks[n].metered for n in ready
     }
-    best = min(ready, key=lambda n: (costs[n], priority(n)))
-    near = min((n for n in ready if costs[n] <= costs[best] * 1.05), key=priority)
-    if priority(near) < priority(current) and costs[near] <= 1.05 * costs[current]:
+    best = min(ready, key=lambda n: (costs[n], rank(n)))
+    near = min((n for n in ready if costs[n] <= costs[best] * 1.05), key=rank)
+    if (
+        c.uplinks[near].priority < c.uplinks[current].priority
+        and costs[near] <= 1.05 * costs[current]
+    ):
         return near, "preferred priority at similar quality"
     if (
         best != current

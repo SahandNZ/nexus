@@ -93,3 +93,21 @@ class APPasswordTests(Isolated):
             for tail in [[], ["show", "--json"], ["reset", "fixture-only"]]:
                 with self.assertRaises(SystemExit):
                     cli.parser().parse_args(["ap", "password", *tail])
+
+    def test_profile_identity_must_come_from_connection_section(self):
+        text = self.file.read_text()
+        uuid = "uuid=" + self.ap.uuid
+        for wrong in ("other-" + uuid, "[metadata]\n" + uuid, uuid + "\n" + uuid):
+            with self.subTest(wrong=wrong):
+                self.file.write_text(text.replace(uuid, wrong))
+                for action in (profiles.ap_password, profiles.text_for):
+                    with self.assertRaises(RuntimeError):
+                        action(self.ap)
+                with self.assertRaises(RuntimeError):
+                    profiles.delete(self.ap.uuid)
+                with (
+                    self.assertRaises(RuntimeError),
+                    profiles.change(self.ap.uuid, text),
+                ):
+                    self.fail("accepted mismatched profile")
+                self.assertEqual(self.file.read_text(), text.replace(uuid, wrong))

@@ -96,17 +96,21 @@ class WizardTests(Isolated):
         with zipfile.ZipFile(exe, "w") as z:
             for name in ("nexus/router.py", "nexus/cli/__init__.py", "__main__.py"):
                 z.writestr(name, "")
+        # Match the installed executable even with a group-writable shell umask.
+        exe.chmod(0o755)
         original = exe.read_bytes()
         with (
             patch.object(maintenance, "BIN", exe),
             patch.object(maintenance, "BACKUP", self.tmp / "backups" / "cli"),
         ):
             maintenance.manage("backup", False)
+            self.assertEqual(maintenance.BACKUP.stat().st_mode & 0o777, 0o600)
             with zipfile.ZipFile(exe, "a") as z:
                 z.writestr("example", "")
             with patch("builtins.input", return_value="RESTORE"):
                 maintenance.manage("restore", False)
             self.assertEqual(exe.read_bytes(), original)
+            self.assertEqual(exe.stat().st_mode & 0o777, 0o755)
             with (
                 patch.object(maintenance, "UNIT", exe),
                 self.assertRaises(RuntimeError),

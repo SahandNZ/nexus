@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .. import __version__, router
 from ..network.access import local_access
-from ..services.status import snapshot
+from ..services.status import snapshot, stale
 from ..system import BIN
 from .registry import register
 
@@ -62,7 +62,16 @@ def main(argv=None):
             if standalone():
                 raise RuntimeError("Use nexus vpn setup on WSL.")
         if args.risk and not args.dry_run:
-            local_access(args.risk, snapshot().get("ap", {}).get("interface"))
+            report = snapshot()
+            ap = report.get("ap", {})
+            safe_ap = (
+                ap.get("interface")
+                if ap.get("connected") is True
+                and report.get("timestamp")
+                and not stale(report)
+                else None
+            )
+            local_access(args.risk, safe_ap)
         if args.privileged and not (
             args.dry_run
             and (

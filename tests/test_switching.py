@@ -86,6 +86,22 @@ class SwitchingTests(Routes):
         routing.apply(self.c, self.c.primary)
         self.assertEqual(routing.selected(self.c), "home")
 
+    def test_preview_checks_station_ownership_before_replacement(self):
+        self.rr.pop()
+        self.devices["nxwan0"] = uid(99)
+        for dry in (True, False):
+            with self.subTest(dry=dry), self.assertRaisesRegex(RuntimeError, "busy"):
+                switching.switch("mobile", dry_run=dry)
+        self.pings.assert_not_called()
+        self.cmd.assert_not_called()
+
+    def test_preview_rejects_unenforceable_strict_selection(self):
+        self.rr[0]["metric"] = 20
+        with self.assertRaisesRegex(RuntimeError, "strict"):
+            switching.switch("home", True, dry_run=True)
+        self.pings.assert_not_called()
+        self.cmd.assert_not_called()
+
     def test_dry_run(self):
         switching.switch("mobile", dry_run=True)
         self.pings.assert_not_called()
@@ -125,6 +141,16 @@ class SwitchingTests(Routes):
 
 
 class SelectionTests(Isolated):
+    def test_equal_priority_uses_hysteresis_in_both_directions(self):
+        self.c.uplinks["mobile"].priority = self.c.primary.priority
+        for current, other in (("mobile", "home"), ("home", "mobile")):
+            for latency in (96, 100, 104):
+                with self.subTest(current=current, latency=latency):
+                    hist = {current: [[100]] * 7, other: [[latency]] * 7}
+                    self.assertEqual(failover.choose(self.c, hist, current)[0], current)
+            hist[other] = [[79]] * 7
+            self.assertEqual(failover.choose(self.c, hist, current)[0], other)
+
     def test_hysteresis(self):
         hist = {"home": deque([[100]] * 7), "mobile": deque([[81]] * 7)}
         self.assertEqual(failover.choose(self.c, hist, "home")[0], "home")

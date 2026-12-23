@@ -1,5 +1,6 @@
 """Secrets are read only from a terminal and live only in NM keyfiles."""
 
+import configparser
 import getpass
 import hashlib
 import os
@@ -56,10 +57,31 @@ def path(uid):
     return KEYS / f"nexus-router-{identifier(uid)}.nmconnection"
 
 
-def _stored_key(text):
-    keys = re.findall(r"^psk=(.*)$", text, re.M)
-    require(len(keys) == 1, "Profile needs a new password.")
-    return keys[0]
+class _Keyfile(configparser.ConfigParser):
+    def optionxform(self, optionstr: str) -> str:
+        # NetworkManager keys are case-sensitive.
+        return optionstr
+
+
+def _profile(text, uid):
+    profile = _Keyfile(interpolation=None, delimiters=("=",), comment_prefixes=("#",))
+    try:
+        profile.read_string(text)
+    except configparser.Error:
+        # Parser diagnostics may include key material.
+        raise RuntimeError("Invalid NetworkManager profile.") from None
+    require(
+        not profile.defaults()
+        and profile.get("connection", "uuid", fallback=None) == uid,
+        "Unexpected profile UUID.",
+    )
+    return profile
+
+
+def _stored_key(profile):
+    key = profile.get("wifi-security", "psk", fallback=None)
+    require(key, "Profile needs a new password.")
+    return key
 
 
 def _decode_passphrase(key):
@@ -73,15 +95,14 @@ def _decode_passphrase(key):
 def ap_password(ap):
     f = path(ap.uuid)
     trusted(f, private=True)
-    text = f.read_text()
+    profile = _profile(f.read_text(), ap.uuid)
     require(
         isinstance(ap, AccessPoint)
-        and f"uuid={ap.uuid}\n" in text
-        and "\nmode=ap\n" in text
-        and f"\nssid={ap.ssid}\n" in text,
+        and profile.get("wifi", "mode", fallback=None) == "ap"
+        and profile.get("wifi", "ssid", fallback=None) == ap.ssid,
         "Unexpected AP profile.",
     )
-    key = _stored_key(text)
+    key = _stored_key(profile)
     require(
         not re.fullmatch(r"[0-9a-fA-F]{64}", key),
         "Only a derived key is stored. Run nexus router ap password reset once.",
@@ -101,7 +122,7 @@ def render(u, label, secret):
     ciphers = "pairwise=ccmp;\ngroup=ccmp;" if ap else ""
     radio = ""
     if ap:
-        radio = f"band={'bg' if u.channel <= 13 else 'a'}\nchannel={u.channel}\n"
+        radio = f"band={u.radio[0]}\nchannel={u.channel}\n"
     if not re.fullmatch(r"[0-9a-f]{64}", secret):
         require(ap, "Invalid PSK in the managed keyfile.")
         _decode_passphrase(secret)
@@ -136,14 +157,11 @@ def text_for(u, label=None, pw=None):
     if not label:
         f = path(u.uuid)
         trusted(f, private=True)
-        text = f.read_text()
-        require(f"uuid={u.uuid}\n" in text, "Unexpected keyfile UUID.")
-        match = re.search(r"^id=(.+)$", text, re.M)
-        if not match:
-            raise RuntimeError("Profile label missing.")
-        label = match[1]
+        profile = _profile(f.read_text(), u.uuid)
+        label = profile.get("connection", "id", fallback=None)
+        require(label, "Profile label missing.")
         if pw is None:
-            return render(u, label, _stored_key(text))
+            return render(u, label, _stored_key(profile))
     require(pw is not None, "Password required for a new Wi-Fi profile.")
     if isinstance(u, AccessPoint):
         validate_password(pw)
@@ -186,11 +204,12 @@ def _sync_runtime(ap, content):
     trusted(RUNTIME_KEYS, directory=True)
     trusted(selected, private=True)
     previous = selected.read_text()
-    for field in (f"uuid={ap.uuid}", f"interface-name={ap.interface}", "mode=ap"):
-        require(
-            field in previous.splitlines(),
-            "Refusing to change an unrelated runtime profile.",
-        )
+    profile = _profile(previous, ap.uuid)
+    require(
+        profile.get("connection", "interface-name", fallback=None) == ap.interface
+        and profile.get("wifi", "mode", fallback=None) == "ap",
+        "Refusing to change an unrelated runtime profile.",
+    )
     # Retain NetworkManager's link to the persistent file on older installations.
     metadata = re.search(r"(?ms)^\[\.nmmeta\]\n.*?(?=^\[|\Z)", previous)
     updated = content + ("\n" + metadata[0] if metadata else "")
@@ -211,9 +230,9 @@ def _sync_runtime(ap, content):
 @contextmanager
 def prepared_ap(ap, radio):
     """Use the station channel while retaining the configured offline fallback."""
-    band, channel = radio
-    require(band == ("bg" if channel <= 13 else "a"), "Invalid AP band.")
-    content = text_for(replace(ap, channel=channel))
+    selected = replace(ap, channel=radio[1])
+    require(selected.radio == radio, "Invalid AP band.")
+    content = text_for(selected)
     with change(ap.uuid, content), _sync_runtime(ap, content):
         yield
 
@@ -222,7 +241,7 @@ def delete(uid):
     f = path(uid)
     if f.exists():
         trusted(f, private=True)
-        require(f"uuid={uid}\n" in f.read_text(), "Keyfile UUID mismatch.")
+        _profile(f.read_text(), uid)
     if maybe("nmcli", "-g", "connection.uuid", "con", "show", "uuid", uid) == uid:
         run("nmcli", "con", "delete", "uuid", uid)
     f.unlink(missing_ok=True)
@@ -249,7 +268,7 @@ def change(uid, content, *, new=False):
     else:
         trusted(f, private=True)
         before = f.read_text()
-        require(f"uuid={uid}\n" in before, "Unexpected profile UUID.")
+        _profile(before, uid)
     try:
         if content is None:
             delete(uid)

@@ -167,16 +167,23 @@ def connect(*, resume_imports=False):
     )
 
 
-def change_routes(before, after):
+def change_routes(node, before, after):
     p = prefs()
     require(
-        p.get("advertise-exit-node") is False and advertisements(p) == before,
+        p.get("advertise-exit-node") is False
+        and advertisements(p) == before
+        and (status().get("Self") or {}).get("ID") == node,
         "Preferences changed or exit node active. Review and retry.",
     )
     run("tailscale", "set", "--advertise-routes=" + ",".join(after))
+
+
+def verify_routes(node, expected):
     verified = advertisements(prefs())
     require(
-        verified is not None and set(verified) == set(after),
+        verified is not None
+        and set(verified) == set(expected)
+        and (status().get("Self") or {}).get("ID") == node,
         "Route verification failed. Inspect tailscale get --json.",
     )
 

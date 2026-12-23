@@ -59,6 +59,7 @@ class DaemonTests(Isolated):
                         "addr_info": [
                             {
                                 "scope": "global",
+                                "prefixlen": 24,
                                 "local": self.c.ap.gateway.split("/")[0]
                                 if argv[-1] == "nxap0"
                                 else "192.0.2.9",
@@ -156,6 +157,33 @@ class DaemonTests(Isolated):
         ):
             status.HEALTH.write_text(json.dumps(bad))
             self.assertEqual(status.snapshot(), {})
+
+    def test_incompatible_cache_cannot_break_watch_or_status(self):
+        report = self.tick(0)
+        link = report["uplinks"]["home"]
+        for patch in (
+            {"timestamp": 10**90},
+            {"monitoring_interval": 999999},
+            {"target": []},
+            {"ap": {"interface": []}},
+            {"decision": 7},
+            {"active": []},
+            {"last_check": "old"},
+            *(
+                {"uplinks": {"home": row}}
+                for row in (
+                    {"interface": "wlan0"},
+                    link | {"loss": "?"},
+                    link | {"healthy": []},
+                    link | {"signal_dbm": -40.5},
+                    link | {"latency_ms": float("nan")},
+                    link | {"ipv4": [42]},
+                )
+            ),
+        ):
+            with self.subTest(fields=list(patch)):
+                status.HEALTH.write_text(json.dumps(report | patch))
+                self.assertFalse(bool(status.snapshot()))
 
     def test_public_example(self):
         path = Path(__file__).resolve().parents[1] / "docs/config.example.json"

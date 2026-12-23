@@ -34,7 +34,7 @@ The arrows show traffic from each client's perspective. ↓ measures bytes sent 
 
 **Interface totals.** A wider terminal adds IPv4 addresses, cumulative byte counts and NetworkManager profile names as space allows. In wide terminals, the longest RX or TX bar represents the highest current rate across all interfaces. These counters include local traffic and can count the same forwarded packets on multiple interfaces. They measure actual use, not available bandwidth.
 
-The default refresh interval is two seconds. Use `-n` or `--interval` with 0.5 to 300 seconds. This changes only the display. WAN health is marked `STALE` after 90 seconds or two configured monitoring intervals, whichever is longer. Older service snapshots that omit the interval use 90 seconds. Future timestamps also count as stale. Check the service logs and system clock before relying on stale readings. Watching sends no additional probes.
+The default refresh interval is two seconds. Use `-n` or `--interval` with 0.5 to 300 seconds. This changes only the display. WAN health is marked `STALE` after 90 seconds or two configured monitoring intervals, whichever is longer. Older service snapshots that omit the interval use 90 seconds. Future timestamps also count as stale. Check the service logs and system clock before relying on stale readings. Watching sends no additional probes. A routing change over SSH requires a direct connection through an active AP with a fresh health report. If that check fails, use a local console.
 
 ```bash
 nexus router watch -n 1
@@ -90,7 +90,7 @@ nexus router wan switch travel --no-strict
 nexus router wan status
 ```
 
-The preview checks eligibility and radio compatibility. The actual switch can replace a managed station already using the selected interface. It checks the IPv4 address, dynamic gateway and interface-bound probes, then verifies the effective route to each probe target. On failure it attempts to restore the previous connection and owned route. Keep console access available.
+The preview checks station ownership, radio compatibility and current strict-mode metric conflicts without activating a station or sending probes. The actual switch can replace a managed station already using the selected interface. It checks the IPv4 address, dynamic gateway and interface-bound probes, then verifies the effective route to each probe target. On failure it attempts to restore the previous connection and owned route. Keep console access available.
 
 Manual selection persists. During an outage, the requested name in `manual` can differ from the actual path in `active`. Nexus normally falls back to a working link and tries to return to the requested one.
 
@@ -138,7 +138,7 @@ nexus router lan clients --json
 nexus router lan dhcp --json
 ```
 
-Check `profile_active` to confirm the expected NetworkManager profile is active. Check `gateway_assigned` to see whether the configured gateway address is on that interface. The two configuration flags for DHCP and DNS forwarding reflect the profile's shared IPv4 method. Verify the services from a client before relying on them.
+Check `profile_active` to confirm the expected NetworkManager profile is active. Check `gateway_assigned` to see whether both the gateway address and prefix match that interface. The two configuration flags for DHCP and DNS forwarding reflect the profile's shared IPv4 method. Verify the services from a client before relying on them.
 
 ### Three views of a client
 

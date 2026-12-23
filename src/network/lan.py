@@ -20,15 +20,15 @@ def status(c: Config) -> dict:
     a = c.ap
     local = gateway(a.gateway)
     up = active(a.interface) == a.uuid
-    live = addresses(a.interface) if up else []
+    live = addresses(a.interface, with_prefix=True) if up else []
     method = run("nmcli", "-g", "ipv4.method", "con", "show", "uuid", a.uuid)
     return {
         "interface": a.interface,
         "profile_active": up,
         "gateway": a.gateway,
         "subnet": str(local.network),
-        "ipv4": live,
-        "gateway_assigned": str(local.ip) in live,
+        "ipv4": [addr.partition("/")[0] for addr in live],
+        "gateway_assigned": str(local) in live,
         "ipv4_method": method,
         "dhcp_configured": method == "shared",
         "dns_forwarding_configured": method == "shared",

@@ -97,6 +97,18 @@ class ConfigTests(Isolated):
         self.assertNotIn("psk", json.dumps(settings.show()))
         self.assertEqual(f.stat().st_mode & 0o777, 0o600)
 
+    def test_reapplying_radio_values_preserves_credentials_and_clients(self):
+        prompt = self.mock("nexus.network.profiles.new_ap_password")
+        for key, value in (
+            ("ap.ssid", self.c.ap.ssid),
+            ("ap.channel", "6"),
+            ("ap.gateway", self.c.ap.gateway),
+        ):
+            for dry in (True, False):
+                with self.subTest(key=key, dry=dry):
+                    self.assertIn("unchanged", settings.update(key, value, dry_run=dry))
+        prompt.assert_not_called()
+
     def test_ap_rollback(self):
         self.key(self.c.ap)
         f = profiles.path(self.c.ap.uuid)
@@ -114,6 +126,18 @@ class ConfigTests(Isolated):
         self.assertEqual(recover.call_count, 2)
         self.assertEqual(f.read_bytes(), original)
         self.assertEqual(state.read(), self.st)
+
+    def test_save_failure_after_starting_an_offline_ap(self):
+        self.mock("nexus.services.settings.running", return_value=True)
+        self.mock("nexus.services.settings.active", side_effect=["", self.c.ap.uuid])
+        reconcile = self.mock("nexus.services.settings.reconcile_ap")
+        disconnect = self.mock("nexus.services.settings.disconnect")
+        self.mock("nexus.core.state.save", side_effect=OSError("disk full"))
+        with self.assertRaisesRegex(OSError, "disk full"):
+            settings.update("ap.channel", "11")
+        self.assertEqual(state.read(), self.st)
+        self.assertEqual(reconcile.call_count, 1)
+        disconnect.assert_called_once()
 
     def test_password_rotation(self):
         self.key(self.c.ap)

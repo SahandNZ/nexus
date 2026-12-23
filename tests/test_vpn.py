@@ -321,6 +321,43 @@ class VPNTests(Isolated):
         remove.assert_not_called()
         self.assertTrue(state.read().vpn_package)
 
+    def test_failed_readback_after_successful_route_write_restores_before(self):
+        for enable in (True, False):
+            if not enable:
+                vpn.routes(True)
+            before = self.prefs.copy()
+            saved = state.read()
+            writes = self.run_cmd.call_count
+            failed = False
+
+            def read():
+                nonlocal failed
+                if not failed and self.run_cmd.call_count > writes:
+                    failed = True
+                    return {}
+                return self.prefs
+
+            with (
+                patch.object(ts, "prefs", side_effect=read),
+                self.assertRaisesRegex(RuntimeError, "verification failed"),
+            ):
+                vpn.routes(enable)
+            self.assertEqual(self.prefs, before)
+            self.assertEqual(state.read(), saved)
+
+    def test_identity_change_after_route_write_does_not_claim_or_revert(self):
+        write = self.run_cmd.side_effect
+
+        def change_identity(*args):
+            write(*args)
+            self.data["Self"] = {"ID": "new-node"}
+
+        self.run_cmd.side_effect = change_identity
+        with self.assertRaisesRegex(RuntimeError, "inspect"):
+            vpn.routes(True)
+        self.run_cmd.assert_called_once()
+        self.assertFalse(state.read().vpn_route)
+
     def test_route_verification(self):
         self.run_cmd.side_effect = None
         with self.assertRaisesRegex(RuntimeError, "verification failed"):

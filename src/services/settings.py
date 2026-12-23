@@ -8,6 +8,7 @@ from ..core import state
 from ..core.config import require
 from ..network import profiles
 from ..network.access_point import reconcile_ap
+from ..network.interfaces import disconnect
 from ..network.routing import check_subnet
 from ..system import active
 from .switching import auto, running
@@ -26,6 +27,14 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
     c = updated.config
     if key:
         c.update(key, value)
+    if (
+        key in ("ap.ssid", "ap.channel", "ap.gateway")
+        and c.ap == snapshot.config.ap
+        and not (rotate or restart)
+    ):
+        if key == "ap.gateway":
+            return f"LAN gateway unchanged at {c.ap.gateway}."
+        return f"{key} unchanged."
     if key in ("ap.enabled", "vpn.advertise_lan") and snapshot.vpn_route:
         require(
             c.ap.enabled and c.vpn.advertise_lan, "Run nexus vpn routes disable first."
@@ -39,6 +48,10 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
     if key == "ap.gateway":
         updated.validate()
         check_subnet(c)
+        if dry_run:
+            return (
+                f"Would set the LAN gateway to {c.ap.gateway} and restart active Wi-Fi."
+            )
     if dry_run:
         return (
             "Would "
@@ -70,11 +83,16 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
                     if not restart:
                         state.save(updated)
             except BaseException:
-                if online and (up or not snapshot.config.ap.enabled):
+                if online and up:
                     reconcile_ap(snapshot.config, restart=True)
+                elif online and active(c.ap.interface) == c.ap.uuid:
+                    # An enabled AP can have been offline before this edit.
+                    disconnect(c, c.ap)
                 raise
         else:
             state.save(updated)
+    if key == "ap.gateway":
+        return f"LAN gateway set to {c.ap.gateway}. Renew client DHCP leases."
     return (
         "AP restarted."
         if restart

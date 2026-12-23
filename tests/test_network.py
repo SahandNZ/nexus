@@ -86,11 +86,52 @@ class WirelessTests(Isolated):
         self.mock("nexus.network.access_point.check_subnet")
         self.mock(
             "nexus.network.access_point.addresses",
-            return_value=[self.c.ap.gateway.split("/")[0]],
+            return_value=[self.c.ap.gateway],
         )
         activate = self.mock("nexus.network.access_point.activate")
         access_point.reconcile_ap(self.c)
         activate.assert_called_once_with(self.c, self.c.ap, ("bg", 6))
+
+    def test_same_ap_address_with_wrong_prefix_requires_repair(self):
+        self.mock(
+            "nexus.network.access_point.active",
+            side_effect=lambda dev: uid(3) if dev == self.c.ap.interface else "",
+        )
+        self.mock("nexus.network.access_point.channel", return_value=("bg", 6))
+        self.mock(
+            "nexus.network.routing.maybe",
+            return_value=json.dumps(
+                [
+                    {
+                        "addr_info": [
+                            {"scope": "global", "local": "10.42.0.1", "prefixlen": 16}
+                        ]
+                    }
+                ]
+            ),
+        )
+        self.mock("nexus.network.access_point.check_subnet")
+        self.mock("nexus.network.access_point.disconnect")
+        activate = self.mock("nexus.network.access_point.activate")
+        with self.assertRaisesRegex(RuntimeError, "gateway"):
+            access_point.reconcile_ap(self.c)
+        activate.assert_called_once()
+
+    def test_fixed_channel_is_reserved_before_ap_starts(self):
+        self.c.ap.sync = False
+        mobile = self.c.uplinks["mobile"]
+        self.mock("nexus.network.interfaces.active", return_value="")
+        self.mock("nexus.network.interfaces.check_radio")
+        scan = self.mock(
+            "nexus.network.interfaces.available",
+            return_value=[(("a", 44), 90), (("bg", 6), 50)],
+        )
+        self.assertEqual(interfaces.connection_radio(self.c, mobile, {}), ("bg", 6))
+        scan.return_value = [(("a", 44), 90)]
+        with self.assertRaisesRegex(RuntimeError, "Channel mismatch"):
+            interfaces.connection_radio(self.c, mobile, {})
+        self.c.ap.enabled = False
+        self.assertEqual(interfaces.connection_radio(self.c, mobile, {}), ("a", 44))
 
     def test_secondary_channel_when_primary_absent(self):
         self.mock(

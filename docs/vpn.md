@@ -66,7 +66,7 @@ nexus vpn ping zenbook
 
 ## Settings
 
-If saving route ownership fails after a verified change, Nexus attempts to restore the previous advertisements. It skips rollback when the device identity or advertisements have changed. If recovery fails, compare `nexus vpn routes` with the route settings for the current device before retrying.
+After a successful route write, Nexus checks both device identity and advertisements before recording ownership. If verification or saving fails, Nexus restores the previous advertisements only when a fresh read confirms the original device and the exact change. It leaves concurrent edits alone. If recovery fails, compare `nexus vpn routes` with the route settings for the current device before retrying.
 
 Old configurations default to the [example VPN section](config.example.json). Provider is `tailscale`. The independent `enabled` and `subnet_router` booleans record intent from up/down and routes enable/disable. Down preserves saved advertisements for reconnection. Use `nexus router config set vpn.advertise_lan false` to block new advertisements after disabling any managed route. The safety settings `accept_routes`, `accept_dns` and `exit_node` must stay false. External preferences are observed separately. Nexus does not reset a running client. Review external settings before resuming a stopped client.
 
