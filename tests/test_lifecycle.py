@@ -6,6 +6,7 @@ from support import Isolated, uid
 from nexus import cli
 from nexus.core import state
 from nexus.installation import installer as install
+from nexus.installation import migration
 from nexus.network import profiles
 from nexus.system import AP, MOBILE
 
@@ -67,6 +68,8 @@ class LifecycleTests(Isolated):
 
     def run_command(self, *args):
         self.calls.append(args)
+        if args == ("systemctl", "cat", "nexus-wifi.service"):
+            return "[Service]\nExecStart=/bin/bash /etc/nexus-wifi/nexus.sh"
         if self.fail and "enable" in args and "nexus-router.service" in args:
             raise RuntimeError("simulated systemd failure")
         if "connection.uuid" in args:
@@ -121,6 +124,23 @@ class LifecycleTests(Isolated):
         with self.assertRaisesRegex(RuntimeError, "simulated"):
             install.install(self.args)
         self.check_restore()
+
+    def test_migration_never_deletes_when_nm_cannot_confirm_idle(self):
+        idx = self.tmp / "idx"
+        idx.write_text("4")
+        self.mock("nexus.installation.migration.index", return_value=idx)
+        self.mock("nexus.installation.migration.radio_id", return_value="phy1")
+        self.mock("nexus.installation.migration.active", side_effect=[uid(4), ""])
+
+        def command(*args):
+            if "GENERAL.CON-UUID" in args:
+                raise RuntimeError("NM unavailable")
+            self.calls.append(args)
+
+        self.mock("nexus.installation.migration.run", side_effect=command)
+        with self.assertRaisesRegex(RuntimeError, "NM unavailable"):
+            migration.remove_station("wlan0", uid(4))
+        self.assertNotIn(("iw", "dev", MOBILE, "del"), self.calls)
 
     def test_migrate_temporary(self):
         self.plan["temporary"] = uid(4)
@@ -197,3 +217,28 @@ class LifecycleTests(Isolated):
     def test_reuse_legacy_subnet(self):
         routes = [dict(dst="10.84.0.0/24", dev=AP, prefsrc="10.84.0.10")]
         self.assertEqual(install.choose_gateway(None, routes, True), "10.84.0.10/24")
+
+    def test_legacy_identity_requires_the_actual_start_command(self):
+        self.mock(
+            "nexus.installation.migration.maybe",
+            side_effect=lambda *args: "active"
+            if args[-1] == "nexus-wan.service" and args[1] == "is-active"
+            else "",
+        )
+        cat = self.mock("nexus.installation.migration.run")
+        expected = "/etc/nexus-wan/wan.py"
+        good = "ExecStart=/usr/bin/python3 " + expected
+        for body in (
+            "# " + good,
+            good + ".old",
+            "ExecStart=/bin/echo " + expected,
+            good + "\nExecStart=\nExecStart=/bin/false",
+        ):
+            cat.return_value = "[Service]\n" + body
+            with (
+                self.subTest(body=body),
+                self.assertRaisesRegex(RuntimeError, "Unknown legacy"),
+            ):
+                migration.legacy_state()
+        cat.return_value = "[Service]\n" + good
+        self.assertTrue(migration.legacy_state()["nexus-wan.service"]["running"])

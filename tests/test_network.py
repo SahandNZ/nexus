@@ -26,6 +26,17 @@ class WirelessTests(Isolated):
         )
         self.assertIsNone(wireless.supports("no data", 1, 1))
 
+    def test_nmcli_preserves_spaces_in_profile_names_and_scan_results(self):
+        proc = self.mock(
+            "subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, " Office  \n", ""),
+        )
+        self.assertEqual(
+            system.run("nmcli", "-g", "connection.id", "con", "show"), " Office  "
+        )
+        proc.return_value.stdout = "2437 MHz:6:45:Lab  \n"
+        self.assertEqual(wireless.scan("wlan0"), {"Lab  ": [(("bg", 6), 45)]})
+
     def test_scan_by_band(self):
         self.mock(
             "nexus.network.wireless.maybe",
@@ -191,6 +202,34 @@ class WirelessTests(Isolated):
 
 
 class HealthTests(Routes):
+    def test_local_replies_cannot_prove_internet_connectivity(self):
+        self.c.monitoring.targets = [
+            "192.0.2.3",
+            "127.0.0.1",
+            "10.42.0.1",
+            "10.42.0.8",
+            "169.254.1.2",
+            "1.1.1.1",
+        ]
+        self.mock("nexus.network.health.routes", return_value=self.rr)
+        self.mock("nexus.network.health.addresses", return_value=["192.0.2.3"])
+        probe = self.mock(
+            "nexus.network.health.probe",
+            side_effect=lambda dev, ip: None if ip == "1.1.1.1" else 1,
+        )
+        report = health.measure(self.c, {"home": self.c.primary})
+        self.assertEqual(report["home"], ([None] * 6, 1))
+        self.assertEqual(probe.call_count, 2)
+
+    def test_neighbor_on_wan_is_not_an_internet_target(self):
+        self.c.monitoring.targets = ["192.0.2.95", "1.1.1.1"]
+        self.mock("nexus.network.health.routes", return_value=self.rr)
+        self.mock("nexus.network.health.addresses", return_value=["192.0.2.3/24"])
+        self.mock("nexus.network.health.probe", return_value=2)
+        self.assertEqual(
+            health.measure(self.c, {"home": self.c.primary})["home"], ([None, 2], 2)
+        )
+
     def test_gateway_reply_cannot_prove_internet_connectivity(self):
         gateway = self.rr[0]["gateway"]
         self.c.monitoring.targets = [gateway, "1.1.1.1"]

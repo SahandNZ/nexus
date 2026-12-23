@@ -167,6 +167,28 @@ class CliTests(Isolated):
                     cli.parser().parse_args(args)
                 self.assertEqual(error.exception.code, 2)
 
+    def test_empty_config_key_is_not_a_request_for_all_settings(self):
+        for args in (
+            ["get", ""],
+            ["set", "", "true"],
+            ["set", "", "true", "--dry-run"],
+        ):
+            with self.subTest(args=args):
+                code, out, err = self.invoke("router", "config", *args)
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("key", err)
+        self.assertIn("uplinks", json.loads(self.invoke("router", "config", "show")[1]))
+
+    def test_empty_selector_never_falls_back_to_all_links(self):
+        for tail in ([], ["--dry-run"]):
+            code, out, err = self.invoke("router", "wan", "test", "", *tail)
+            self.assertEqual((code, out), (1, ""))
+            self.assertIn("Unknown uplink", err)
+        self.assertEqual(
+            self.invoke("vpn", "setup", "--hostname", "", "--dry-run")[0], 1
+        )
+
     def test_json(self):
         for command, target, data in [
             ("wan list", "wan.list.uplinks", {"link": {"connected": False}}),

@@ -16,7 +16,7 @@ from .switching import auto, running
 
 def show(key=None):
     c = state.read().config
-    return c.value(key) if key else asdict(c)
+    return c.value(key) if key is not None else asdict(c)
 
 
 def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
@@ -25,7 +25,7 @@ def update(key=None, value=None, *, dry_run=False, rotate=False, restart=False):
     snapshot = state.read()
     updated = deepcopy(snapshot)
     c = updated.config
-    if key:
+    if key is not None:
         c.update(key, value)
     if (
         key in ("ap.ssid", "ap.channel", "ap.gateway")

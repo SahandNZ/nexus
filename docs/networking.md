@@ -90,7 +90,7 @@ nexus router wan switch travel --no-strict
 nexus router wan status
 ```
 
-The preview checks station ownership, radio compatibility and current strict-mode metric conflicts without activating a station or sending probes. The actual switch can replace a managed station already using the selected interface. It checks the IPv4 address, dynamic gateway and interface-bound probes, then verifies the effective route to each probe target. On failure it attempts to restore the previous connection and owned route. Keep console access available.
+The preview checks station ownership, radio compatibility and current strict-mode metric conflicts without activating a station or sending probes. The actual switch can replace a managed station already using the selected interface. It checks the IPv4 address, dynamic gateway and interface-bound probes, then verifies the effective route to each probe target. On failure it attempts to restore the previous connection and owned route. Keep console access available. When an edit reconnects a WAN with a Nexus-managed preferred route, Nexus rechecks the new DHCP gateway and restores the preference before saving. An interruption during reconnection is still possible.
 
 Manual selection persists. During an outage, the requested name in `manual` can differ from the actual path in `active`. Nexus normally falls back to a working link and tries to return to the requested one.
 

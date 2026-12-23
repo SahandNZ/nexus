@@ -8,7 +8,7 @@ from pathlib import Path
 from ..core.config import require
 from ..system import HEALTH, active, channel, maybe, run, write
 from .profiles import prepared_ap
-from .wireless import available, check_radio, idle_p2p, radio_id
+from .wireless import available, check_radio, idle_p2p, require_independent
 
 
 def index(dev):
@@ -156,11 +156,7 @@ def connection_radio(c, u, cache):
                 )
                 fixed = other
     else:
-        phy = radio_id(u.interface)
-        require(
-            phy and phy != radio_id(c.primary.interface),
-            "Choose an independent Wi-Fi adapter or automatic selection.",
-        )
+        require_independent(c.primary.interface, u.interface)
     if active(u.interface) == u.uuid:
         radio = channel(u.interface)
         require(

@@ -140,12 +140,13 @@ def start():
         run("systemctl", "start", "tailscaled")
 
 
-def connect(*, resume_imports=False):
+def connect(*, client_mode=False):
     start()
+    initial = _client_prefs() if client_mode else None
     data = status()
     if data.get("BackendState") == "Running":
         return
-    p = prefs()
+    p = _client_prefs() if client_mode else prefs()
     require(
         p.get("exit-node") == ""
         and p.get("advertise-exit-node") is False
@@ -153,7 +154,8 @@ def connect(*, resume_imports=False):
         and (
             p.get("accept-routes") is False
             or (
-                resume_imports
+                initial is not None
+                and initial["accept-routes"] is True
                 and p.get("accept-routes") is True
                 and data.get("BackendState") == "Stopped"
             )
@@ -391,8 +393,7 @@ def netcheck():
     return mapping(probe("tailscale", "netcheck", "--format=json", timeout=20))
 
 
-def client_connect(hostname=None):
-    start()
+def _client_prefs():
     p = prefs()
     require(
         advertisements(p) == []
@@ -402,8 +403,16 @@ def client_connect(hostname=None):
         and isinstance(p.get("accept-routes"), bool),
         "Client requires readable preferences, no advertised routes, exit node or Tailscale SSH. Check nexus vpn status.",
     )
+    return p
+
+
+def client_connect(hostname=None):
     # Preserve explicit Linux client imports without enabling them during setup.
-    connect(resume_imports=p["accept-routes"])
-    if hostname and prefs().get("hostname") != hostname:
+    connect(client_mode=True)
+    current = _client_prefs()
+    if hostname and current.get("hostname") != hostname:
         run("tailscale", "set", "--hostname=" + hostname)
-        require(prefs().get("hostname") == hostname, "Unable to verify the peer name.")
+        require(
+            _client_prefs().get("hostname") == hostname,
+            "Unable to verify the peer name.",
+        )

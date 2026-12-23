@@ -48,6 +48,32 @@ class ConfigTests(Isolated):
                 settings.update(k, v)
             self.assertEqual(state.read(), self.st)
 
+    def test_invalid_edit_keeps_in_memory_config_usable(self):
+        before = asdict(self.c)
+        for key, value in (
+            ("ap.channel", "99"),
+            ("log_level", "BAD"),
+            ("routing.switch_threshold", "NaN"),
+            ("monitoring.targets", '["bad", "bad"]'),
+        ):
+            with self.subTest(key=key):
+                with self.assertRaises((RuntimeError, ValueError)):
+                    self.c.update(key, value)
+                self.assertEqual(asdict(self.c), before)
+        self.c.update("monitoring.interval", "30")
+        self.assertEqual(self.c.monitoring.interval, 30)
+
+    def test_equivalent_netmask_is_canonical_in_state_and_profile(self):
+        dotted = "10.42.0.1/255.255.255.0"
+        data = asdict(self.st)
+        data["config"]["ap"]["gateway"] = dotted
+        ap = State.parse(data).config.ap
+        self.assertEqual(ap.gateway, "10.42.0.1/24")
+        self.assertIn(
+            "address1=10.42.0.1/24\n", profiles.text_for(ap, "Lab", "test-only")
+        )
+        self.assertIn("unchanged", settings.update("ap.gateway", dotted))
+
     def test_atomic_and_lock(self):
         with state.locked(self.st) as st:
             st.config.update("monitoring.interval", "10")
@@ -167,6 +193,30 @@ class ProfileTests(Routes):
         self.assertEqual(routing.owned(self.rr), before)
         self.assertFalse(state.read().config.uplinks["spare"].enabled)
 
+    def test_independent_adapter_requires_both_known_radio_ids(self):
+        from nexus.network import interfaces
+
+        radios = self.mock("nexus.network.wireless.radio_id")
+        self.mock("nexus.network.interfaces.available", return_value=[(("bg", 1), 40)])
+        for primary in (None, "phy1", "phy2"):
+            radios.side_effect = {"wlan0": primary, "wlan1": "phy1"}.get
+            actions = [
+                lambda: uplinks.add(
+                    "lab", "wifi", "wlan1", "Lab2", 200, True, False, dry_run=True
+                ),
+                lambda: uplinks.edit("mobile", interface="wlan1", dry_run=True),
+                lambda: interfaces.connection_radio(
+                    self.c, Link(uid(5), "wlan1", "Lab2"), {}
+                ),
+            ]
+            for action in actions:
+                with self.subTest(primary=primary, action=action):
+                    if primary == "phy2":
+                        action()
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "independent"):
+                            action()
+
     def test_external_protection(self):
         with self.assertRaises(RuntimeError):
             uplinks.edit("home", remove=True)
@@ -194,6 +244,35 @@ class ProfileTests(Routes):
         state.save(self.st)
         with self.assertRaisesRegex(RuntimeError, "auto"):
             uplinks.edit("mobile", enabled=False)
+
+    def test_active_wan_edit_reinstates_preference_with_new_dhcp_gateway(self):
+        mobile = self.c.uplinks["mobile"]
+        self.key(mobile)
+        self.c.routing.mode, self.c.routing.manual = "manual", "mobile"
+        state.save(self.st)
+        self.mock("nexus.services.uplinks.running", return_value=True)
+        self.mock("nexus.services.uplinks.channel", return_value=("bg", 6))
+        self.mock("nexus.network.profiles.run", return_value=mobile.uuid)
+        routing.apply(self.c, mobile)
+
+        def detach(*args):
+            self.devices.pop(mobile.interface)
+            self.rr[:] = [row for row in self.rr if row["dev"] != mobile.interface]
+
+        def attach(*args):
+            self.devices[mobile.interface] = mobile.uuid
+            self.rr.append(
+                dict(dev=mobile.interface, gateway="198.51.100.99", metric=900)
+            )
+
+        self.mock("nexus.services.uplinks.disconnect", side_effect=detach)
+        self.mock("nexus.services.switching.activate", side_effect=attach)
+        uplinks.edit("mobile", metered=False)
+        self.assertEqual(routing.selected(self.c), "mobile")
+        self.assertEqual(
+            routing.owned(self.rr), dict(dev=mobile.interface, gateway="198.51.100.99")
+        )
+        self.assertFalse(state.read().config.uplinks["mobile"].metered)
 
     def test_bad_credential_edit_restores_working_profile(self):
         from nexus.network import profiles

@@ -1,9 +1,11 @@
 """Lightweight interface-bound probes, independent of route selection."""
 
+import ipaddress
 import re
 import statistics
 from concurrent.futures import ThreadPoolExecutor
 
+from ..core.config import gateway, usable_unicast
 from ..policy import score
 from ..system import active, channel, maybe, routes, run
 from .routing import addresses, default_for, lookup, preferred
@@ -46,14 +48,24 @@ def metrics(rows):
 
 def sample(c, u, pool, rr):
     dev = u.interface
-    if active(dev) != u.uuid or not addresses(dev):
+    if active(dev) != u.uuid:
         return {}, None
     gw = default_for(dev, rr).get("gateway")
-    if not gw:
+    local = addresses(dev, with_prefix=True)
+    if not gw or not local:
         return {}, None
-    targets = {
-        ip: pool.submit(probe, dev, ip) for ip in c.monitoring.targets if ip != gw
-    }
+    networks = [ipaddress.IPv4Interface(addr).network for addr in local]
+    if c.ap.enabled:
+        networks.append(gateway(c.ap.gateway).network)
+    targets = {}
+    for target in c.monitoring.targets:
+        ip = ipaddress.IPv4Address(target)
+        if (
+            target != gw
+            and usable_unicast(ip)
+            and all(ip not in net for net in networks)
+        ):
+            targets[target] = pool.submit(probe, dev, target)
     return targets, pool.submit(probe, dev, gw)
 
 

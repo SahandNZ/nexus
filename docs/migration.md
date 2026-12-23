@@ -21,6 +21,8 @@ The spelling `access-point` is also unsupported. Keep the existing `ap.*` and `u
 
 ## Earlier shell and WAN services
 
+Nexus checks the legacy service start command before pausing or restoring it. Custom wrappers or ambiguous commands require local review. Compare `systemctl cat nexus-wifi.service` and `systemctl cat nexus-wan.service` with the saved originals before retrying.
+
 1. Inspect `nmcli device status`, `iw dev`, `iw phy`, `ip -4 route show` and `systemctl is-active nexus-wifi nexus-wan`. Confirm the primary profile has autoconnect. Wait for temporary interface cleanup timers to finish.
 2. Keep the existing uplinks and AP on a common supported channel for a single-radio test. Confirm the adapter advertises two managed stations plus one AP. Use an independent adapter if needed.
 3. Review and bootstrap the new CLI. If more than one connected Wi-Fi device is present, add `--primary DEVICE` to both installation commands. Use `--primary-name LABEL` to keep a preferred local profile name.

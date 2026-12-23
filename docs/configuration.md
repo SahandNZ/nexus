@@ -23,13 +23,13 @@ Strings are plain arguments. Numbers, booleans and lists use JSON. The service r
 | `monitoring.discovery_interval` | Time between station and AP recovery attempts, 5–3600 seconds, default 30 |
 | `monitoring.window` | Approximate observation span in seconds, 1–3600, default 30 |
 | `monitoring.failures` | Consecutive completely missed rounds for confirmed loss, 2–10, default 2 |
-| `monitoring.targets` | Two to six distinct IPv4 addresses that should reply to ICMP |
+| `monitoring.targets` | Two to six distinct off-link IPv4 addresses that should reply to ICMP. WAN neighbors, the enabled AP subnet and non-routable addresses cannot establish internet health. Skipped targets count as missed samples. |
 | `routing.mode` | Use `auto` or select manual mode via `nexus router wan switch NAME` |
 | `routing.strict` | Request no fallback for a manual pin, default false |
 | `routing.switch_threshold` | Fractional improvement required, greater than 0 and less than 1, default 0.20 |
 | `routing.metered_penalty` | Extra quality score for metered links, 0–10000, default 0 |
 | `ap.ssid` | Visible private network name. A change prompts for a fresh passphrase. |
-| `ap.gateway` | Gateway and IPv4 prefix (/8 to /30), checked for route overlap |
+| `ap.gateway` | Gateway and IPv4 prefix (/8 to /30), checked for route overlap. Equivalent dotted masks are normalized to prefix lengths. |
 | `ap.enabled` | Start the shared AP with the service, default true |
 | `ap.sync` | Follow a primary-radio station channel when present, default true. When false, the enabled AP reserves its channel even during offline startup. |
 | `ap.channel` | Fallback or fixed channel. Supported values are 1–13, 36, 40, 44 and 48. |

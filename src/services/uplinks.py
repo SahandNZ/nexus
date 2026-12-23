@@ -8,7 +8,7 @@ from ..core import state
 from ..core.config import Link, identifier, interface, link_name, require
 from ..network import profiles, routing
 from ..network.interfaces import activate, disconnect
-from ..network.wireless import radio_id
+from ..network.wireless import require_independent
 from ..system import active, channel, maybe
 from .switching import connect, running
 
@@ -29,10 +29,7 @@ def add(name, kind, dev, ssid, priority, enabled, metered, dry_run=False):
     else:
         dev = c.secondary if dev == "auto" else interface(dev)
         if dev != c.secondary:
-            require(
-                radio_id(dev) and radio_id(dev) != radio_id(c.primary.interface),
-                "Specify an independent Wi-Fi device or auto.",
-            )
+            require_independent(c.primary.interface, dev)
         uid = str(uuid.uuid4())
     u = Link(uid, dev, ssid, priority, enabled, metered, kind, kind == "wifi")
     c.uplinks[name] = u
@@ -79,11 +76,7 @@ def edit(name, *, dry_run=False, remove=False, rotate=False, **values):
     )
     c.validate()
     if u.interface != old.interface and u.interface != c.secondary:
-        require(
-            radio_id(u.interface)
-            and radio_id(u.interface) != radio_id(c.primary.interface),
-            "Choose auto or an independent Wi-Fi adapter.",
-        )
+        require_independent(c.primary.interface, u.interface)
     replace = old.owned and (
         remove
         or rotate
@@ -101,7 +94,15 @@ def edit(name, *, dry_run=False, remove=False, rotate=False, **values):
         radio = channel(old.interface) if up else None
         require(not up or radio, "Cannot preserve the current Wi-Fi channel.")
         context = profiles.change(old.uuid, content) if replace else nullcontext()
-        with routing.transaction():
+        with routing.transaction() as before:
+            # Disconnecting can remove the kernel route before we can inspect it.
+            preferred = bool(
+                current
+                and before
+                and before.get("dev") == old.interface
+                and (remove or not u.enabled or up)
+                and running()
+            )
             try:
                 if up:
                     disconnect(
@@ -109,13 +110,13 @@ def edit(name, *, dry_run=False, remove=False, rotate=False, **values):
                         old,
                         remove or not u.enabled or u.interface != old.interface,
                     )
-                if current and (remove or not u.enabled or up) and running():
-                    route = routing.owned(routing.routes())
-                    if route and route.get("dev") == old.interface:
-                        routing.set_route(None)
+                if preferred:
+                    routing.set_route(None)
                 reconnect = up and u.enabled and not remove
                 with context, connect(c, u, {}) if reconnect else nullcontext():
-                    if reconnect:
+                    if reconnect and preferred:
+                        routing.apply(c, u)
+                    elif reconnect:
                         require(
                             routing.addresses(u.interface)
                             and routing.default_for(u.interface, routing.routes()),

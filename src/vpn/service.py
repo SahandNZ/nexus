@@ -217,7 +217,7 @@ def connection(action, hostname=None):
         p = provider()
         require(p.installed(), "Run nexus vpn install first.")
         if action == "up":
-            if hostname:
+            if hostname is not None:
                 client.validate_name(hostname)
             client.preflight()
             p.client_connect(hostname)
@@ -225,7 +225,7 @@ def connection(action, hostname=None):
             p.disconnect(action == "logout")
         client.save(enabled=action == "up")
         return
-    require(not hostname, "--hostname is only for a WSL client.")
+    require(hostname is None, "--hostname is only for a WSL client.")
     state.read()
     p = provider()
     require(p.installed(), "Run nexus vpn install first.")

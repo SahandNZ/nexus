@@ -30,7 +30,9 @@ def lookup(target):
 
 def addresses(dev, *, with_prefix=False):
     return [
-        f"{a['local']}/{a.get('prefixlen')}" if with_prefix else a["local"]
+        f"{a['local']}/{a['prefixlen']}"
+        if with_prefix and "prefixlen" in a
+        else a["local"]
         for r in json.loads(
             maybe("ip", "-j", "-4", "address", "show", "dev", dev) or "[]"
         )
@@ -121,7 +123,7 @@ def set_route(new):
 def transaction():
     before = owned(routes())
     try:
-        yield
+        yield before
     except BaseException:
         set_route(before)
         raise

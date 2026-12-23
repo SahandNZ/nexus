@@ -437,6 +437,26 @@ class VPNTests(Isolated):
             self.assertEqual(setup("dell-wsl"), 0)
         self.assertFalse(vpn.info()["desired"]["subnet_router"])
 
+    def test_wsl_rechecks_advertisements_when_resuming(self):
+        self.wsl()
+        self.data["BackendState"] = "Stopped"
+        unsafe = self.prefs | {"advertise-routes": "192.168.77.0/24"}
+        launch = self.mock("subprocess.Popen")
+        launch.return_value.__enter__.return_value.communicate.return_value = ("", None)
+        ts.prefs.side_effect = [self.prefs, unsafe]
+        with self.assertRaisesRegex(RuntimeError, "advertised routes"):
+            vpn.connection("up")
+        launch.assert_not_called()
+        self.assertFalse(client.read()["enabled"])
+
+    def test_wsl_rechecks_before_changing_peer_name(self):
+        self.wsl()
+        ts.prefs.side_effect = [self.prefs, self.prefs | {"ssh": True}]
+        with self.assertRaisesRegex(RuntimeError, "Tailscale SSH"):
+            vpn.connection("up", "lab-wsl")
+        self.run_cmd.assert_not_called()
+        self.assertFalse(client.read()["enabled"])
+
     def test_no_wsl_advertisements(self):
         self.wsl()
         for flag in (True, False):

@@ -53,6 +53,9 @@ def run(*args, check=True, timeout=70, cwd=None):
             )
             raise RuntimeError(f"{args[0]} failed ({p.returncode}): {reason}")
         return ""
+    # Connection labels and the last SSID in a scan can contain edge spaces.
+    if args[0] == "nmcli":
+        return p.stdout.removesuffix("\n")
     return p.stdout.strip()
 
 

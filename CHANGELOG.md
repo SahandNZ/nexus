@@ -2,6 +2,12 @@
 
 ## 0.6.0 (unreleased)
 
+- Preserve WAN probe history across unrelated edits, isolate ping timeouts and avoid treating local replies as internet access.
+- Keep equal-priority links stable and restore the preferred route with the new DHCP gateway after a live profile edit.
+- Verify profile identity, legacy service commands, radio independence and the complete AP gateway prefix. Preserve existing keys and clients when reapplying unchanged settings.
+- Validate installation previews, reject empty selectors and check that inherited JSON flags are supported by the final command.
+- Check fresh router health for SSH operations and VPN diagnostics. Recheck WSL preferences on reconnect and recover failed route verification when ownership is still clear.
+- Align dashboard fields with combining marks and reset rate samples on NetworkManager profile changes.
 - Show CPU and RAM above the router in the live monitor. Details include per-CPU meters.
 - Use the health sampling interval when identifying stale data and keep gateway probes separate from internet health.
 - Preserve the active route when editing an inactive profile on a shared WAN adapter.

@@ -78,7 +78,7 @@ def summary():
 
 
 def validate_hostname(hostname):
-    if hostname:
+    if hostname is not None:
         if not client.standalone():
             raise RuntimeError("--hostname is only for a WSL client.")
         client.validate_name(hostname)

@@ -29,7 +29,7 @@ from ..system import (
     trusted,
     write,
 )
-from .migration import legacy_state, pause
+from .migration import legacy_state, pause, start_command, verify_legacy
 
 TOOLS = ("nmcli", "iw", "ip", "ping", "systemctl", "dnsmasq", "journalctl")
 
@@ -61,7 +61,7 @@ def primary_device(requested):
         for d in devices
         if d.endswith(":wifi:connected") and d.split(":")[0] not in (AP, MOBILE)
     ]
-    if requested:
+    if requested is not None:
         require(requested in found, "Primary must be a connected Wi-Fi interface.")
         return requested
     require(len(found) == 1, "Specify one connected Wi-Fi interface using --primary.")
@@ -85,9 +85,9 @@ def choose_gateway(requested, rows, legacy_ap=False):
         else (f"10.42.{i}.1/24" for i in range(256))
     )
     for value in choices:
-        private = gateway(value).network
-        if not any(private.overlaps(other) for other in networks):
-            return value
+        address = gateway(value)
+        if not any(address.network.overlaps(other) for other in networks):
+            return str(address)
     raise RuntimeError(
         "Private subnet overlaps an existing route. Specify an unused --gateway ADDRESS/PREFIX."
     )
@@ -219,11 +219,13 @@ def plan(args):
 
 
 def restore(st):
+    for unit in st.legacy:
+        verify_legacy(unit)
     c = st.config
     if UNIT.exists():
         trusted(UNIT)
         require(
-            "ExecStart=/usr/local/bin/nexus _run" in UNIT.read_text().splitlines(),
+            start_command(UNIT.read_text()) == ["/usr/local/bin/nexus", "_run"],
             "Unexpected service unit. Review it locally.",
         )
         run("systemctl", "daemon-reload")

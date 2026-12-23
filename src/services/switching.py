@@ -112,7 +112,7 @@ def auto(dry_run=False):
 def test_links(name=None, dry_run=False):
     with state.locked() as st:
         c = st.config
-        links = {name: c.get_link(name)} if name else c.uplinks
+        links = {name: c.get_link(name)} if name is not None else c.uplinks
         if dry_run:
             return {
                 n: {"would_probe": u.enabled, "interface": u.interface}

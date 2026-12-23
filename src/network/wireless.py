@@ -11,6 +11,14 @@ def radio_id(dev):
     return "phy" + m[1] if m else None
 
 
+def require_independent(primary, dev):
+    home, other = radio_id(primary), radio_id(dev)
+    require(
+        home and other and home != other,
+        "Cannot verify independent Wi-Fi radios. Check both adapters or use auto.",
+    )
+
+
 def supports(text, stations, aps):
     if "valid interface combinations:" not in text:
         return None

@@ -4,7 +4,7 @@ import ipaddress
 import json
 import re
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Optional
 
 from ..system import AP, MOBILE
@@ -54,6 +54,16 @@ def link_name(value):
     return value
 
 
+def usable_unicast(ip):
+    return not (
+        ip.is_loopback
+        or ip.is_multicast
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
 def gateway(value):
     require(
         isinstance(value, str) and "/" in value,
@@ -63,13 +73,7 @@ def gateway(value):
     require(
         8 <= g.network.prefixlen <= 30
         and g.ip not in (g.network.broadcast_address, g.network.network_address)
-        and not (
-            g.ip.is_loopback
-            or g.ip.is_multicast
-            or g.ip.is_link_local
-            or g.ip.is_reserved
-            or g.ip.is_unspecified
-        ),
+        and usable_unicast(g.ip),
         "Invalid IPv4 LAN gateway or prefix.",
     )
     return g
@@ -104,6 +108,9 @@ class AccessPoint:
     channel: int = 6
     sync: bool = True
     security: str = "wpa2-ccmp"
+
+    def __post_init__(self):
+        self.gateway = str(gateway(self.gateway))
 
     @property
     def radio(self):
@@ -321,14 +328,18 @@ class Config:
         )
         previous = self.value(key)
         value = raw if isinstance(previous, str) else json.loads(raw)
+        section, _, attr = key.rpartition(".")
+        changes = {attr: value}
         if key == "routing.mode":
             require(
                 value == "auto", "Select manual mode with nexus router wan switch NAME."
             )
-            self.routing.manual = ""
-        section, _, attr = key.rpartition(".")
-        setattr(getattr(self, section) if section else self, attr, value)
-        self.validate()
+            changes["manual"] = ""
+        if section:
+            changes = {section: replace(getattr(self, section), **changes)}
+        replace(self, **changes).validate()
+        for name, new_value in changes.items():
+            setattr(self, name, new_value)
 
 
 @dataclass
